@@ -1,0 +1,22 @@
+# build artifact
+portlog
+portlog-*
+*.exe
+
+# test artifacts
+*.test
+*.out
+coverage.txt
+
+# go
+vendor/
+
+# editors
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# os
+.DS_Store
+Thumbs.db
