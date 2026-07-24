@@ -18,7 +18,11 @@ func newClient(req *Request) *http.Client {
 }
 
 func buildRequest(req *Request, params url.Values) (*http.Request, error) {
-	u := req.BaseURL + req.Path
+	return buildRequestWithPath(req, req.Path, params)
+}
+
+func buildRequestWithPath(req *Request, path string, params url.Values) (*http.Request, error) {
+	u := req.BaseURL + path
 	if encoded := params.Encode(); encoded != "" {
 		u += "?" + encoded
 	}

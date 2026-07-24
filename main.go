@@ -26,7 +26,7 @@ Flags:
 Examples:
   portlog 'curl "https://10.1.100.10:9443/api/endpoints/2/.../logs?tail=100" -b "auth_tokens=...; portainer_api_key=...; _gorilla_csrf=..." -H "X-CSRF-Token: ..." -k'
   portlog -f < curl.txt
-  xsel -b -o | portlog -f -n 10
+  xclip -b -o | portlog -f -n 10
 `
 
 func main() {

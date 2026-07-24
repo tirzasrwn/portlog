@@ -34,6 +34,16 @@ The Portainer container logs endpoint returns either a JSON array of
 strings (Portainer-wrapped) or Docker's raw multiplexed stream
 (`application/vnd.docker.raw-stream`). portlog auto-detects which.
 
+### Portainer version compatibility
+
+- **Newer Portainer (CE 2.21+):** no `auth_tokens` cookie. `portainer_api_key`
+  + `_gorilla_csrf` + `X-CSRF-Token` are sufficient.
+- **Older Portainer:** `auth_tokens` is no longer required by portlog but
+  was historically needed; it's now optional.
+- If the URL includes a Docker API version segment like `/docker/v1.47/`,
+  portlog strips it on HTTP error and retries once. The underlying engine
+  may not support the explicit version advertised by the browser.
+
 ### Stream format
 
 The multiplexed stream is a sequence of frames, each:

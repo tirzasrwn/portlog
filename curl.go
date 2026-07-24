@@ -96,9 +96,6 @@ func parseCurl(input string) (*Request, error) {
 		}
 	}
 
-	if _, ok := req.Cookies["auth_tokens"]; !ok {
-		return nil, fmt.Errorf("cookie `auth_tokens` not found; paste the full `-b` value from DevTools")
-	}
 	if _, ok := req.Cookies["portainer_api_key"]; !ok {
 		return nil, fmt.Errorf("cookie `portainer_api_key` not found; paste the full `-b` value from DevTools")
 	}

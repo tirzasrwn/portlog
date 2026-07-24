@@ -9,28 +9,37 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"regexp"
 	"strings"
 )
 
+var dockerVersionRE = regexp.MustCompile(`(/docker)/v\d+\.\d+`)
+
+func stripDockerVersion(path string) string {
+	return dockerVersionRE.ReplaceAllString(path, "$1")
+}
+
 func fetchLogs(ctx context.Context, c *http.Client, req *Request, params url.Values) ([]string, error) {
-	httpReq, err := buildRequest(req, params)
+	body, status, err := doFetch(ctx, c, req, params, req.Path)
 	if err != nil {
 		return nil, err
 	}
-	httpReq = httpReq.WithContext(ctx)
 
-	resp, err := c.Do(httpReq)
-	if err != nil {
-		return nil, err
+	if status < 200 || status >= 300 {
+		stripped := stripDockerVersion(req.Path)
+		if stripped != req.Path {
+			retryBody, retryStatus, retryErr := doFetch(ctx, c, req, params, stripped)
+			if retryErr != nil {
+				return nil, fmt.Errorf("HTTP %d: %s", status, truncate(string(body), 200))
+			}
+			if retryStatus >= 200 && retryStatus < 300 {
+				body, status = retryBody, retryStatus
+			}
+		}
 	}
-	defer resp.Body.Close()
 
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, err
-	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("HTTP %d: %s", resp.StatusCode, truncate(string(body), 200))
+	if status < 200 || status >= 300 {
+		return nil, fmt.Errorf("HTTP %d: %s", status, truncate(string(body), 200))
 	}
 
 	lines, err := parseLogBody(body)
@@ -38,6 +47,24 @@ func fetchLogs(ctx context.Context, c *http.Client, req *Request, params url.Val
 		return nil, fmt.Errorf("decode response: %w\nbody: %s", err, truncate(string(body), 200))
 	}
 	return lines, nil
+}
+
+func doFetch(ctx context.Context, c *http.Client, req *Request, params url.Values, path string) ([]byte, int, error) {
+	httpReq, err := buildRequestWithPath(req, path, params)
+	if err != nil {
+		return nil, 0, err
+	}
+	httpReq = httpReq.WithContext(ctx)
+	resp, err := c.Do(httpReq)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, resp.StatusCode, err
+	}
+	return body, resp.StatusCode, nil
 }
 
 // parseLogBody accepts either a JSON array of strings (Portainer sometimes)
