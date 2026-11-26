@@ -1,7 +1,10 @@
 # build artifact
-portlog
-portlog-*
+/portlog
+/portlog-*
 *.exe
+
+# stored portainer curl (contains api key + csrf token)
+curl.txt
 
 # test artifacts
 *.test
