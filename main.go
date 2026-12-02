@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -30,11 +31,29 @@ Examples:
 `
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "ui" {
+		if err := runUI(os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, "portlog:", err)
+			os.Exit(1)
+		}
+		return
+	}
+
 	follow := flag.Bool("f", false, "follow new log lines")
 	interval := flag.Duration("i", 2*time.Second, "poll interval for follow mode")
 	tailN := flag.Int("n", 0, "override tail=N from the URL")
+	list := flag.Bool("list", false, "list stored service names")
+	service := flag.String("service", "", "use the stored curl for this service name")
 	flag.Usage = func() { fmt.Fprint(os.Stderr, usage) }
 	flag.Parse()
+
+	if *list {
+		if err := printServices(os.Stdout, defaultStoreDir); err != nil {
+			fmt.Fprintln(os.Stderr, "portlog:", err)
+			os.Exit(1)
+		}
+		return
+	}
 
 	if flag.NArg() > 1 {
 		fmt.Fprintln(os.Stderr, "portlog: too many arguments")
@@ -43,9 +62,29 @@ func main() {
 	}
 
 	var input string
-	if flag.NArg() == 1 {
-		input = flag.Arg(0)
-	} else {
+	switch {
+	case *service != "" && flag.NArg() == 1:
+		fmt.Fprintln(os.Stderr, "portlog: give either --service or a positional argument, not both")
+		os.Exit(2)
+	case *service != "":
+		text, err := readService(defaultStoreDir, *service)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "portlog: no stored curl for", strconv.Quote(*service)+";", "run portlog --list or portlog ui")
+			os.Exit(1)
+		}
+		input = text
+	case flag.NArg() == 1:
+		text, err := resolveInputArg(flag.Arg(0), defaultStoreDir)
+		if err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				fmt.Fprintln(os.Stderr, "portlog: no stored curl for", strconv.Quote(flag.Arg(0))+";", "run portlog --list or portlog ui")
+			} else {
+				fmt.Fprintln(os.Stderr, "portlog:", err)
+			}
+			os.Exit(1)
+		}
+		input = text
+	default:
 		b, err := io.ReadAll(os.Stdin)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "portlog: read stdin:", err)
@@ -86,4 +125,40 @@ func main() {
 		os.Exit(1)
 	}
 	writeLines(lines)
+}
+
+// resolveInputArg returns an inline curl unchanged, otherwise reads the stored
+// curl for a service name in dir.
+func resolveInputArg(arg, dir string) (string, error) {
+	trimmed := strings.TrimSpace(arg)
+	if strings.HasPrefix(strings.ToLower(trimmed), "curl") {
+		return trimmed, nil
+	}
+	text, err := readService(dir, trimmed)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return "", fmt.Errorf("no stored curl for %q: %w", trimmed, err)
+		}
+		return "", err
+	}
+	return text, nil
+}
+
+// printServices writes stored service names, one per line, never contents.
+func printServices(w io.Writer, dir string) error {
+	names, err := listServices(dir)
+	if err != nil {
+		return err
+	}
+	for _, n := range names {
+		if _, err := fmt.Fprintln(w, n); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// runUI starts the local curl editor; implemented in ui.go.
+func runUI(args []string) error {
+	return errors.New("ui not implemented")
 }
