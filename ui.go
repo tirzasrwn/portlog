@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	_ "embed"
 	"encoding/hex"
+	"errors"
 	"flag"
 	"fmt"
 	"html/template"
@@ -245,7 +246,25 @@ func relTime(t, now time.Time) string {
 	}
 }
 
-var containerRE = regexp.MustCompile(`/containers/([0-9a-zA-Z]+)`)
+var (
+	containerRE   = regexp.MustCompile(`/containers/([0-9a-zA-Z]+)`)
+	containerPath = regexp.MustCompile(`/containers/[^/?#]+`)
+	fullIDRE      = regexp.MustCompile(`^[0-9a-f]{64}$`)
+)
+
+// validContainerID accepts a full 64-hex Docker container id only.
+func validContainerID(s string) bool {
+	return fullIDRE.MatchString(s)
+}
+
+// rewriteContainer swaps the container id in the curl's logs path.
+func rewriteContainer(curlText, id string) (string, error) {
+	loc := containerPath.FindStringIndex(curlText)
+	if loc == nil {
+		return "", errors.New("curl has no container in its path")
+	}
+	return curlText[:loc[0]] + "/containers/" + id + curlText[loc[1]:], nil
+}
 
 // containerID returns the container id from a Docker logs path.
 func containerID(path string) string {

@@ -323,3 +323,31 @@ func TestListShowsStorePath(t *testing.T) {
 		t.Errorf("page does not show the store path %q", abs)
 	}
 }
+
+const fullID = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+func TestValidContainerID(t *testing.T) {
+	if !validContainerID(fullID) {
+		t.Error("full lowercase id rejected")
+	}
+	for _, s := range []string{"", "abc", strings.ToUpper(fullID), fullID[:63], fullID + "0", fullID + "/x", "../" + fullID} {
+		if validContainerID(s) {
+			t.Errorf("validContainerID(%q) = true, want false", s)
+		}
+	}
+}
+
+func TestRewriteContainer(t *testing.T) {
+	in := `curl 'https://h/api/endpoints/2/docker/v1.41/containers/8f3a1c2d9e/logs?tail=5&timestamps=0' -H 'X-CSRF-Token: tok' -b 'portainer_api_key=k' -k`
+	got, err := rewriteContainer(in, fullID)
+	if err != nil {
+		t.Fatalf("rewriteContainer: %v", err)
+	}
+	want := strings.Replace(in, "containers/8f3a1c2d9e", "containers/"+fullID, 1)
+	if got != want {
+		t.Errorf("rewrite = %q, want %q", got, want)
+	}
+	if _, err := rewriteContainer(`curl 'https://h/api/endpoints/2/docker/version'`, fullID); err == nil {
+		t.Error("path without /containers/ should error")
+	}
+}
