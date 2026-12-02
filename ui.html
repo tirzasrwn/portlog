@@ -59,7 +59,7 @@
   th.c-target, td.c-target { width: 15rem; }
   th.c-act, td.c-act { width: 4.6rem; }
   tbody tr:hover td { background: #FDFDFC; }
-  td { padding: .2rem .2rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  td { padding: .2rem .2rem; border-bottom: 1px solid var(--line); vertical-align: middle; overflow: hidden; }
   .cell-name, .cell-curl {
     display: block; width: 100%; font-family: var(--mono); font-size: .76rem;
     color: var(--ink); background: transparent; border: 1px solid transparent;
@@ -70,10 +70,10 @@
   .cell-name:hover, .cell-curl:hover { border-color: var(--line); }
   .cell-name:focus, .cell-curl:focus { border-color: #B9B7B0; background: var(--surface); }
   .cell-curl {
-    height: 1.95rem; resize: none; overflow-x: auto; overflow-y: hidden;
+    height: 2.1rem; resize: none; overflow-x: auto; overflow-y: hidden;
     white-space: pre; line-height: 1.35; color: #2F3437;
   }
-  .target { font-family: var(--mono); font-size: .68rem; color: var(--muted);
+  .target { display: block; font-family: var(--mono); font-size: .68rem; color: var(--muted);
     padding: 0 .45rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .badge {
     display: inline-block; border-radius: 9999px; font-size: .6rem;
