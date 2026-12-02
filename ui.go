@@ -43,7 +43,6 @@ func (s *uiServer) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", s.handleList)
 	mux.HandleFunc("/save", s.handleSave)
-	mux.HandleFunc("/edit", s.handleEdit)
 	mux.HandleFunc("/delete", s.handleDelete)
 	mux.HandleFunc("/gitignore", s.handleGitignore)
 	return s.requireToken(mux)
@@ -94,6 +93,8 @@ type serviceRow struct {
 	Path    string
 	Preview string
 	Corrupt bool
+	Editing bool
+	Curl    string
 }
 
 type listPage struct {
@@ -118,6 +119,7 @@ func (s *uiServer) handleList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	page := listPage{Token: s.token}
+	editName := r.URL.Query().Get("edit")
 
 	if st, ok := gitStoreStatus(s.dir); ok && !st.Ignored {
 		page.GitWarn = true
@@ -129,6 +131,10 @@ func (s *uiServer) handleList(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		row := serviceRow{Name: name, Preview: preview(text)}
+		if name == editName {
+			row.Editing = true
+			row.Curl = text
+		}
 		if req, err := parseCurl(text); err != nil {
 			row.Corrupt = true
 		} else {
@@ -137,7 +143,7 @@ func (s *uiServer) handleList(w http.ResponseWriter, r *http.Request) {
 		}
 		page.Rows = append(page.Rows, row)
 	}
-	s.render(w, http.StatusOK, "list", page)
+	s.render(w, http.StatusOK, "page", page)
 }
 
 func (s *uiServer) handleSave(w http.ResponseWriter, r *http.Request) {
@@ -163,28 +169,6 @@ func (s *uiServer) handleSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, "/", http.StatusSeeOther)
-}
-
-func (s *uiServer) handleEdit(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	name := strings.TrimSpace(r.URL.Query().Get("name"))
-	if !validServiceName(name) {
-		http.Error(w, "invalid service name", http.StatusBadRequest)
-		return
-	}
-	text, err := readService(s.dir, name)
-	if err != nil {
-		http.Error(w, "no stored curl for "+name, http.StatusNotFound)
-		return
-	}
-	s.render(w, http.StatusOK, "edit", struct {
-		Token string
-		Name  string
-		Curl  string
-	}{s.token, name, text})
 }
 
 // handleGitignore appends the store's repo-relative path to the top-level

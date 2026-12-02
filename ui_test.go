@@ -108,7 +108,7 @@ func TestSaveListEditDelete(t *testing.T) {
 	}
 
 	rec = httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/edit?t=testtoken&name=api", nil))
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/?t=testtoken&edit=api", nil))
 	editBody := rec.Body.String()
 	if rec.Code != http.StatusOK || !strings.Contains(editBody, "containers/abc/logs") || !strings.Contains(editBody, "portainer_api_key=k") {
 		t.Fatalf("edit status = %d, raw curl missing", rec.Code)
@@ -173,7 +173,7 @@ func TestCorruptFileRendersEditableRow(t *testing.T) {
 	if !strings.Contains(body, "unparseable") {
 		t.Error("corrupt row not marked unparseable")
 	}
-	if !strings.Contains(body, "/delete") || !strings.Contains(body, "/edit") {
+	if !strings.Contains(body, "/delete") || !strings.Contains(body, "edit=broken") {
 		t.Error("corrupt row is not editable/deletable")
 	}
 }
