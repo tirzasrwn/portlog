@@ -16,6 +16,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 )
 
 //go:embed ui.html
@@ -92,6 +93,8 @@ type serviceRow struct {
 	Host      string
 	Path      string
 	Container string
+	Updated   string
+	UpdatedAt string
 	Corrupt   bool
 	Curl      string
 }
@@ -129,6 +132,10 @@ func (s *uiServer) handleList(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		row := serviceRow{Name: name, Curl: text}
+		if fi, err := os.Stat(filepath.Join(s.dir, name+".curl")); err == nil {
+			row.Updated = relTime(fi.ModTime(), time.Now())
+			row.UpdatedAt = fi.ModTime().Format("2006-01-02 15:04")
+		}
 		if req, err := parseCurl(text); err != nil {
 			row.Corrupt = true
 		} else {
@@ -208,6 +215,23 @@ func (s *uiServer) render(w http.ResponseWriter, status int, tmpl string, data a
 	w.WriteHeader(status)
 	if err := s.tpl.ExecuteTemplate(w, tmpl, data); err != nil {
 		return
+	}
+}
+
+// relTime renders a file age for the table: minutes, hours, days, then a date.
+func relTime(t, now time.Time) string {
+	d := now.Sub(t)
+	switch {
+	case d < time.Minute:
+		return "just now"
+	case d < time.Hour:
+		return fmt.Sprintf("%dm ago", int(d.Minutes()))
+	case d < 24*time.Hour:
+		return fmt.Sprintf("%dh ago", int(d.Hours()))
+	case d < 30*24*time.Hour:
+		return fmt.Sprintf("%dd ago", int(d.Hours()/24))
+	default:
+		return t.Format("2006-01-02")
 	}
 }
 

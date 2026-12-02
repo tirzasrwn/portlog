@@ -57,6 +57,7 @@
   }
   th.c-name, td.c-name { width: 12rem; }
   th.c-target, td.c-target { width: 9rem; }
+  th.c-upd, td.c-upd { width: 6rem; }
   th.c-act, td.c-act { width: 4.6rem; }
   tbody tr:hover td { background: #FDFDFC; }
   td { padding: .2rem .2rem; border-bottom: 1px solid var(--line); vertical-align: middle; overflow: hidden; }
@@ -130,6 +131,7 @@
       <tr>
         <th class="c-name">service</th>
         <th class="c-target">container</th>
+        <th class="c-upd">updated</th>
         <th>curl</th>
         <th class="c-act" aria-label="actions"></th>
       </tr>
@@ -144,6 +146,7 @@
         <td class="c-target">
           {{if .Corrupt}}<span class="badge">unparseable</span>{{else}}<span class="target" title="{{.Host}}{{.Path}}">{{.Container}}</span>{{end}}
         </td>
+        <td class="c-upd"><span class="target" title="{{.UpdatedAt}}">{{.Updated}}</span></td>
         <td>
           <textarea class="cell-curl" form="f-{{.Name}}" name="curl" required spellcheck="false" rows="1" aria-label="Raw curl for {{.Name}}">{{.Curl}}</textarea>
         </td>
@@ -167,6 +170,7 @@
           <input class="cell-name" form="f-new" type="text" name="name" required pattern="[a-z0-9][a-z0-9._-]*" placeholder="new-service" autocomplete="off" spellcheck="false" aria-label="New service name">
         </td>
         <td class="c-target"></td>
+        <td class="c-upd"></td>
         <td>
           <textarea class="cell-curl" form="f-new" name="curl" required spellcheck="false" rows="1" placeholder="Paste a curl" aria-label="New curl"></textarea>
         </td>

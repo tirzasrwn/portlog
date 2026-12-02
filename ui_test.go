@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 const goodCurl = `curl 'https://h/api/endpoints/2/docker/containers/abc/logs?tail=5' -H 'X-CSRF-Token: tok' -b 'portainer_api_key=k'`
@@ -259,6 +260,26 @@ func TestContainerID(t *testing.T) {
 	for path, want := range cases {
 		if got := containerID(path); got != want {
 			t.Errorf("containerID(%q) = %q, want %q", path, got, want)
+		}
+	}
+}
+
+func TestRelTime(t *testing.T) {
+	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
+	cases := map[string]string{
+		"30s":  "just now",
+		"5m":   "5m ago",
+		"3h":   "3h ago",
+		"48h":  "2d ago",
+		"720h": "2026-11-02",
+	}
+	for delta, want := range cases {
+		d, err := time.ParseDuration(delta)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := relTime(now.Add(-d), now); got != want {
+			t.Errorf("relTime(-%s) = %q, want %q", delta, got, want)
 		}
 	}
 }
