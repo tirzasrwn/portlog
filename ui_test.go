@@ -1,6 +1,11 @@
 package main
 
 import (
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -32,5 +37,151 @@ func TestMaskValue(t *testing.T) {
 		if got := maskValue(in); got != want {
 			t.Errorf("maskValue(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+const goodCurl = `curl 'https://h/api/endpoints/2/docker/containers/abc/logs?tail=5' -H 'X-CSRF-Token: tok' -b 'portainer_api_key=k'`
+
+func newTestServer(t *testing.T) (*uiServer, http.Handler) {
+	t.Helper()
+	s, err := newUIServer(filepath.Join(t.TempDir(), "curls"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.token = "testtoken"
+	return s, s.handler()
+}
+
+func postForm(h http.Handler, path string, form url.Values) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec
+}
+
+func TestHandlerRejectsMissingToken(t *testing.T) {
+	_, h := newTestServer(t)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("status = %d, want 401", rec.Code)
+	}
+}
+
+func TestTokenCookieAuthenticates(t *testing.T) {
+	_, h := newTestServer(t)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/?t=testtoken", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("first status = %d, want 200", rec.Code)
+	}
+	cookies := rec.Result().Cookies()
+	if len(cookies) != 1 || cookies[0].Name != "portlog_ui" {
+		t.Fatalf("cookies = %v, want one portlog_ui cookie", cookies)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.AddCookie(cookies[0])
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("cookie auth status = %d, want 200", rec.Code)
+	}
+}
+
+func TestSaveListEditDelete(t *testing.T) {
+	s, h := newTestServer(t)
+	if rec := postForm(h, "/save?t=testtoken", url.Values{"name": {"api"}, "curl": {goodCurl}}); rec.Code != http.StatusSeeOther {
+		t.Fatalf("save status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/?t=testtoken", nil))
+	body := rec.Body.String()
+	if rec.Code != http.StatusOK || !strings.Contains(body, "api") {
+		t.Fatalf("list status = %d", rec.Code)
+	}
+	for _, leak := range []string{"portainer_api_key=k", "X-CSRF-Token: tok"} {
+		if strings.Contains(body, leak) {
+			t.Errorf("list view leaked %q", leak)
+		}
+	}
+
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/edit?t=testtoken&name=api", nil))
+	editBody := rec.Body.String()
+	if rec.Code != http.StatusOK || !strings.Contains(editBody, "containers/abc/logs") || !strings.Contains(editBody, "portainer_api_key=k") {
+		t.Fatalf("edit status = %d, raw curl missing", rec.Code)
+	}
+
+	if rec := postForm(h, "/delete?t=testtoken", url.Values{"name": {"api"}}); rec.Code != http.StatusSeeOther {
+		t.Fatalf("delete status = %d", rec.Code)
+	}
+	if names, _ := listServices(s.dir); len(names) != 0 {
+		t.Errorf("store not empty after delete: %v", names)
+	}
+}
+
+func TestSaveRejectsInvalidCurl(t *testing.T) {
+	s, h := newTestServer(t)
+	rec := postForm(h, "/save?t=testtoken", url.Values{"name": {"api"}, "curl": {"not a curl"}})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", rec.Code)
+	}
+	if names, _ := listServices(s.dir); len(names) != 0 {
+		t.Errorf("store changed on invalid save: %v", names)
+	}
+}
+
+func TestSaveRejectsInvalidName(t *testing.T) {
+	s, h := newTestServer(t)
+	rec := postForm(h, "/save?t=testtoken", url.Values{"name": {"../evil"}, "curl": {goodCurl}})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", rec.Code)
+	}
+	if _, err := os.Stat(filepath.Join(s.dir, "..", "evil.curl")); err == nil {
+		t.Error("wrote outside the store")
+	}
+}
+
+func TestCrossOriginPostRejected(t *testing.T) {
+	_, h := newTestServer(t)
+	req := httptest.NewRequest(http.MethodPost, "/save?t=testtoken", strings.NewReader("name=api&curl="+url.QueryEscape(goodCurl)))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Origin", "https://evil.example")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("status = %d, want 403", rec.Code)
+	}
+}
+
+func TestCorruptFileRendersEditableRow(t *testing.T) {
+	s, h := newTestServer(t)
+	if err := os.MkdirAll(s.dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(s.dir, "broken.curl"), []byte("<<truncated"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/?t=testtoken", nil))
+	body := rec.Body.String()
+	if rec.Code != http.StatusOK || !strings.Contains(body, "broken") {
+		t.Fatalf("status = %d, body = %s", rec.Code, body)
+	}
+	if !strings.Contains(body, "unparseable") {
+		t.Error("corrupt row not marked unparseable")
+	}
+	if !strings.Contains(body, "/delete") || !strings.Contains(body, "/edit") {
+		t.Error("corrupt row is not editable/deletable")
+	}
+}
+
+func TestSaveRequiresPost(t *testing.T) {
+	_, h := newTestServer(t)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/save?t=testtoken", nil))
+	if rec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("status = %d, want 405", rec.Code)
 	}
 }
