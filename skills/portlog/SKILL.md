@@ -13,12 +13,23 @@ Install elsewhere: `cp -r skills/portlog ~/.config/opencode/skills/` (personal s
 all projects). To use straight from this repo, add `"skills": {"paths": ["skills"]}`
 to `opencode.json`.
 
+## Hard rule: one curl, one container
+
+The curl you were given is the **only** container you may read. Never enumerate,
+locate, or switch containers on your own — no `docker ps -a`, no Portainer
+container or API listing, no editing the container ID in the URL, no guessing
+IDs. Debugging that spans several services means asking your human partner for
+each one: "send me the curl for service <X>". They find the container and hand
+you its curl.
+
 ## Fetch logs
 
 1. Portainer → container → Logs → DevTools → Network → copy as cURL. It must carry
    cookie `portainer_api_key` and header `X-CSRF-Token`; add `-k` when the Portainer
    cert is self-signed.
-2. Build if needed: `go build -o portlog .`
+2. Resolve the binary with `which portlog` first; do not hunt the filesystem with
+   `find`, `locate`, or directory crawling. Build only if missing: `go build -o portlog .`
+   (then `cp portlog ~/.local/bin`).
 3. Run:
 
 ```bash
@@ -29,6 +40,24 @@ xclip -o -selection clipboard | portlog -f -n 20
 
 `-f` follows by polling (`-i`, default `2s`), forces `timestamps=1` internally,
 strips timestamps from output, and defaults to `tail=200` when the URL has none.
+
+## Stored curls
+
+Curls can live in `./curls/<service>.curl` in the project directory. The human
+adds or refreshes them through `portlog ui`; you never edit those files and never
+print their contents — they are live credentials.
+
+```bash
+portlog --list              # service names only
+portlog api -n 50           # reads ./curls/api.curl
+portlog --service ui -n 20  # escape hatch for names that collide with commands
+```
+
+`portlog ui` is a loopback-only page (`http://127.0.0.1:<port>/?t=<token>`) for the
+human to paste or replace a curl after a container is redeployed. Do not start it
+unasked, and do not run it in a non-interactive session where the human cannot
+reach the printed URL. A stored curl that fails to parse: report the file path and
+ask the human to refresh it in `portlog ui` — do not hand-edit it.
 
 ## Time windows — set in the URL, not in flags
 
@@ -69,8 +98,9 @@ done
 
 Empty on a day means that container's json-file no longer holds it (container
 recreated, or rotation on the remote host) — retention lives on the host, not in
-portlog. If an older container still exists, `docker ps -a` there and swap the
-container ID in the URL. Gone containers = gone logs.
+portlog. Do not go looking for another container yourself; if you suspect an
+older container holds it, ask your human partner for that container's curl.
+Gone containers = gone logs.
 
 ## Failure modes
 
@@ -80,6 +110,7 @@ container ID in the URL. Gone containers = gone logs.
 | `HTTP 401` / `HTTP 403` | cookie or CSRF rotated — recopy the curl |
 | `HTTP 500 ... strconv.ParseInt` | `since`/`until` not epoch seconds |
 | empty output | empty window, small `tail` combined with `until`, or rotated away |
+| logs from the wrong container | the curl points elsewhere — ask your human partner for the right container's curl; never swap the ID yourself |
 | `context deadline exceeded` | 30s timeout; window too wide or `since` too old |
 | `HTTP 500` on a URL with `/docker/v1.xx/` | engine rejects the version; portlog retries stripped, re-copy the curl without it if it persists |
 
@@ -90,3 +121,8 @@ container ID in the URL. Gone containers = gone logs.
   from the clipboard.
 - Read-only tool. Fetch logs; do not repurpose these params to change anything on the
   host.
+- Your access is scoped to the container named in the curl you were given. Locating
+  other containers (listing, ID guessing, URL swapping) is out of scope — ask your
+  human partner for the relevant service's curl instead.
+- `./curls/*.curl` are live credentials: never `cat`, echo, log, or paste their
+  contents. Read a service's logs with `portlog <service>`, nothing more.

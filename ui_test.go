@@ -1,0 +1,284 @@
+package main
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestMaskSecrets(t *testing.T) {
+	in := `curl 'https://h/api/endpoints/2/docker/containers/abc/logs?tail=5' -H 'X-CSRF-Token: SUPERSECRETCSRF' -b 'portainer_api_key=SUPERKEY123; other=OTHER456'`
+	got := maskSecrets(in)
+	for _, secret := range []string{"SUPERSECRETCSRF", "SUPERKEY123", "OTHER456"} {
+		if strings.Contains(got, secret) {
+			t.Errorf("maskSecrets leaked %q: %s", secret, got)
+		}
+	}
+	if !strings.Contains(got, "https://h/api/endpoints/2/docker/containers/abc/logs") {
+		t.Errorf("maskSecrets dropped the URL: %s", got)
+	}
+	if maskSecrets("not a curl") != "not a curl" {
+		t.Error("unparseable input should pass through unchanged")
+	}
+}
+
+func TestMaskValue(t *testing.T) {
+	cases := map[string]string{
+		"":       "",
+		"ab":     "…",
+		"abcd":   "…",
+		"abcdef": "ab…ef",
+	}
+	for in, want := range cases {
+		if got := maskValue(in); got != want {
+			t.Errorf("maskValue(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+const goodCurl = `curl 'https://h/api/endpoints/2/docker/containers/abc/logs?tail=5' -H 'X-CSRF-Token: tok' -b 'portainer_api_key=k'`
+
+func newTestServer(t *testing.T) (*uiServer, http.Handler) {
+	t.Helper()
+	s, err := newUIServer(filepath.Join(t.TempDir(), "curls"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.token = "testtoken"
+	return s, s.handler()
+}
+
+func postForm(h http.Handler, path string, form url.Values) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec
+}
+
+func TestHandlerRejectsMissingToken(t *testing.T) {
+	_, h := newTestServer(t)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("status = %d, want 401", rec.Code)
+	}
+}
+
+func TestTokenCookieAuthenticates(t *testing.T) {
+	_, h := newTestServer(t)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/?t=testtoken", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("first status = %d, want 200", rec.Code)
+	}
+	cookies := rec.Result().Cookies()
+	if len(cookies) != 1 || cookies[0].Name != "portlog_ui" {
+		t.Fatalf("cookies = %v, want one portlog_ui cookie", cookies)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.AddCookie(cookies[0])
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("cookie auth status = %d, want 200", rec.Code)
+	}
+}
+
+func TestSaveListEditDelete(t *testing.T) {
+	s, h := newTestServer(t)
+	if rec := postForm(h, "/save?t=testtoken", url.Values{"name": {"api"}, "curl": {goodCurl}}); rec.Code != http.StatusSeeOther {
+		t.Fatalf("save status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/?t=testtoken", nil))
+	body := rec.Body.String()
+	if rec.Code != http.StatusOK || !strings.Contains(body, "api") {
+		t.Fatalf("list status = %d", rec.Code)
+	}
+	for _, leak := range []string{"portainer_api_key=k", "X-CSRF-Token: tok"} {
+		if strings.Contains(body, leak) {
+			t.Errorf("list view leaked %q", leak)
+		}
+	}
+
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/edit?t=testtoken&name=api", nil))
+	editBody := rec.Body.String()
+	if rec.Code != http.StatusOK || !strings.Contains(editBody, "containers/abc/logs") || !strings.Contains(editBody, "portainer_api_key=k") {
+		t.Fatalf("edit status = %d, raw curl missing", rec.Code)
+	}
+
+	if rec := postForm(h, "/delete?t=testtoken", url.Values{"name": {"api"}}); rec.Code != http.StatusSeeOther {
+		t.Fatalf("delete status = %d", rec.Code)
+	}
+	if names, _ := listServices(s.dir); len(names) != 0 {
+		t.Errorf("store not empty after delete: %v", names)
+	}
+}
+
+func TestSaveRejectsInvalidCurl(t *testing.T) {
+	s, h := newTestServer(t)
+	rec := postForm(h, "/save?t=testtoken", url.Values{"name": {"api"}, "curl": {"not a curl"}})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", rec.Code)
+	}
+	if names, _ := listServices(s.dir); len(names) != 0 {
+		t.Errorf("store changed on invalid save: %v", names)
+	}
+}
+
+func TestSaveRejectsInvalidName(t *testing.T) {
+	s, h := newTestServer(t)
+	rec := postForm(h, "/save?t=testtoken", url.Values{"name": {"../evil"}, "curl": {goodCurl}})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", rec.Code)
+	}
+	if _, err := os.Stat(filepath.Join(s.dir, "..", "evil.curl")); err == nil {
+		t.Error("wrote outside the store")
+	}
+}
+
+func TestCrossOriginPostRejected(t *testing.T) {
+	_, h := newTestServer(t)
+	req := httptest.NewRequest(http.MethodPost, "/save?t=testtoken", strings.NewReader("name=api&curl="+url.QueryEscape(goodCurl)))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Origin", "https://evil.example")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("status = %d, want 403", rec.Code)
+	}
+}
+
+func TestCorruptFileRendersEditableRow(t *testing.T) {
+	s, h := newTestServer(t)
+	if err := os.MkdirAll(s.dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(s.dir, "broken.curl"), []byte("<<truncated"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/?t=testtoken", nil))
+	body := rec.Body.String()
+	if rec.Code != http.StatusOK || !strings.Contains(body, "broken") {
+		t.Fatalf("status = %d, body = %s", rec.Code, body)
+	}
+	if !strings.Contains(body, "unparseable") {
+		t.Error("corrupt row not marked unparseable")
+	}
+	if !strings.Contains(body, "/delete") || !strings.Contains(body, "/edit") {
+		t.Error("corrupt row is not editable/deletable")
+	}
+}
+
+func TestSaveRequiresPost(t *testing.T) {
+	_, h := newTestServer(t)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/save?t=testtoken", nil))
+	if rec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("status = %d, want 405", rec.Code)
+	}
+}
+
+func TestPostGitignoreWritesRelativePath(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	root := t.TempDir()
+	cmd := exec.Command("git", "init", "-q")
+	cmd.Dir = root
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v %s", err, out)
+	}
+	nested := filepath.Join(root, "svc", "api")
+	if err := os.MkdirAll(nested, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	cwd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(nested); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chdir(cwd) })
+
+	s, err := newUIServer("curls")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.token = "testtoken"
+	h := s.handler()
+	if rec := postForm(h, "/gitignore?t=testtoken", url.Values{}); rec.Code != http.StatusSeeOther {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	b, err := os.ReadFile(filepath.Join(root, ".gitignore"))
+	if err != nil {
+		t.Fatalf("read .gitignore: %v", err)
+	}
+	if !strings.Contains(string(b), "svc/api/curls/") {
+		t.Errorf(".gitignore = %q, want svc/api/curls/", b)
+	}
+}
+
+func TestNormalizeUIAddr(t *testing.T) {
+	ok := map[string]string{
+		"":               "127.0.0.1:0",
+		"8080":           "127.0.0.1:8080",
+		"127.0.0.1:9000": "127.0.0.1:9000",
+		"localhost:9000": "localhost:9000",
+		"[::1]:9000":     "[::1]:9000",
+	}
+	for in, want := range ok {
+		got, err := normalizeUIAddr(in)
+		if err != nil || got != want {
+			t.Errorf("normalizeUIAddr(%q) = %q, %v; want %q", in, got, err, want)
+		}
+	}
+	for _, in := range []string{"0.0.0.0:8080", "192.168.1.5:8080", "example.com:80", "::1:8080", "-1"} {
+		if _, err := normalizeUIAddr(in); err == nil {
+			t.Errorf("normalizeUIAddr(%q) accepted a non-loopback address", in)
+		}
+	}
+}
+
+func TestParseCurlErrorDoesNotEchoInput(t *testing.T) {
+	_, err := parseCurl("portainer_api_key=SECRETCOOKIEVALUE")
+	if err == nil {
+		t.Fatal("expected a parse error")
+	}
+	if strings.Contains(err.Error(), "SECRETCOOKIEVALUE") {
+		t.Errorf("parse error leaked input: %v", err)
+	}
+	if _, err := parseCurl(`curl 'https://h/?portainer_api_key=SECRETKEYINURL' -H 'X-CSRF-Token: t' -b 'portainer_api_key=k'`); err != nil {
+		if strings.Contains(err.Error(), "SECRETKEYINURL") {
+			t.Errorf("parse error leaked URL: %v", err)
+		}
+	}
+}
+
+func TestListShowsCredentialBannerOutsideRepo(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	_, h := newTestServer(t)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/?t=testtoken", nil))
+	body := rec.Body.String()
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d", rec.Code)
+	}
+	if !strings.Contains(strings.ToLower(body), "credential") {
+		t.Error("no credential warning outside a git repo")
+	}
+	if strings.Contains(body, "/gitignore") {
+		t.Error("gitignore button shown outside a git repo")
+	}
+}

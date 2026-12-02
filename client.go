@@ -54,4 +54,3 @@ func joinSemicolons(parts []string) string {
 	}
 	return out
 }
-
