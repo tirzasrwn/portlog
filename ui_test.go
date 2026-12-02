@@ -283,3 +283,30 @@ func TestRelTime(t *testing.T) {
 		}
 	}
 }
+
+func TestListSortsByUpdatedDesc(t *testing.T) {
+	s, h := newTestServer(t)
+	if err := os.MkdirAll(s.dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	old := filepath.Join(s.dir, "api.curl")
+	newer := filepath.Join(s.dir, "worker.curl")
+	for _, p := range []string{old, newer} {
+		if err := os.WriteFile(p, []byte(goodCurl), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	now := time.Now()
+	if err := os.Chtimes(old, now.Add(-48*time.Hour), now.Add(-48*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(newer, now.Add(-time.Hour), now.Add(-time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/?t=testtoken", nil))
+	body := rec.Body.String()
+	if i, j := strings.Index(body, "worker"), strings.Index(body, "api"); i < 0 || j < 0 || i > j {
+		t.Errorf("newest row not first: worker=%d api=%d", i, j)
+	}
+}

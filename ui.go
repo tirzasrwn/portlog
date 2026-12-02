@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -95,6 +96,7 @@ type serviceRow struct {
 	Container string
 	Updated   string
 	UpdatedAt string
+	ModTime   time.Time
 	Corrupt   bool
 	Curl      string
 }
@@ -135,6 +137,7 @@ func (s *uiServer) handleList(w http.ResponseWriter, r *http.Request) {
 		if fi, err := os.Stat(filepath.Join(s.dir, name+".curl")); err == nil {
 			row.Updated = relTime(fi.ModTime(), time.Now())
 			row.UpdatedAt = fi.ModTime().Format("2006-01-02 15:04")
+			row.ModTime = fi.ModTime()
 		}
 		if req, err := parseCurl(text); err != nil {
 			row.Corrupt = true
@@ -145,6 +148,9 @@ func (s *uiServer) handleList(w http.ResponseWriter, r *http.Request) {
 		}
 		page.Rows = append(page.Rows, row)
 	}
+	sort.SliceStable(page.Rows, func(i, j int) bool {
+		return page.Rows[i].ModTime.After(page.Rows[j].ModTime)
+	})
 	s.render(w, http.StatusOK, "page", page)
 }
 
