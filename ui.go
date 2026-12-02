@@ -103,6 +103,7 @@ type serviceRow struct {
 
 type listPage struct {
 	Token      string
+	StorePath  string
 	Rows       []serviceRow
 	GitWarn    bool
 	GitRelPath string
@@ -123,6 +124,9 @@ func (s *uiServer) handleList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	page := listPage{Token: s.token}
+	if abs, err := filepath.Abs(s.dir); err == nil {
+		page.StorePath = abs
+	}
 
 	if st, ok := gitStoreStatus(s.dir); ok && !st.Ignored {
 		page.GitWarn = true

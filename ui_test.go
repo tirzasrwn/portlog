@@ -310,3 +310,16 @@ func TestListSortsByUpdatedDesc(t *testing.T) {
 		t.Errorf("newest row not first: worker=%d api=%d", i, j)
 	}
 }
+
+func TestListShowsStorePath(t *testing.T) {
+	s, h := newTestServer(t)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/?t=testtoken", nil))
+	abs, err := filepath.Abs(s.dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(rec.Body.String(), abs) {
+		t.Errorf("page does not show the store path %q", abs)
+	}
+}

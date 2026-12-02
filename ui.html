@@ -44,6 +44,8 @@
     font-family: var(--serif); font-weight: 400; font-size: 1.25rem;
     letter-spacing: -.02em; line-height: 1.1; margin: 0;
   }
+  .storepath { font-family: var(--mono); font-size: .68rem; color: var(--muted);
+    margin: -.55rem 0 1rem; word-break: break-all; }
   .cred {
     display: flex; align-items: center; gap: .5rem; flex-wrap: wrap;
     font-size: .74rem; color: var(--subtext1); margin: 0 0 1rem;
@@ -122,6 +124,7 @@
     <p class="kicker">portlog</p>
     <h1>Stored curls</h1>
   </div>
+  <p class="storepath" title="Directory the editor reads and writes">{{.StorePath}}</p>
 
   <p class="cred">
     <span class="ico" aria-hidden="true">
