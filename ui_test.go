@@ -410,3 +410,16 @@ func TestSaveContainerWithoutContainersPath(t *testing.T) {
 		t.Errorf("file changed on a rejected rewrite: %q", got)
 	}
 }
+
+func TestListHasContainerField(t *testing.T) {
+	s, h := newTestServer(t)
+	if err := writeService(s.dir, "api", goodCurl); err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/?t=testtoken", nil))
+	body := rec.Body.String()
+	if !strings.Contains(body, `name="container"`) || !strings.Contains(body, `value="abc"`) {
+		t.Error("container cell is not an editable field with the current id")
+	}
+}

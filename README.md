@@ -45,8 +45,11 @@ To avoid editing a curl file by hand, store each service's curl under
     portlog api -n 50     # fetch logs using curls/api.curl
 
 `portlog ui` binds to `127.0.0.1` only, prints
-`http://127.0.0.1:<port>/?t=<token>`, and refuses non-loopback addresses. The
-every service is shown with its raw curl in an editable field; the page warns that it holds live credentials.
+`http://127.0.0.1:<port>/?t=<token>`, and refuses non-loopback addresses. Every
+service is shown with its raw curl in an editable field; the page warns that it
+holds live credentials. The container cell takes a full 64-hex id and rewrites
+the stored curl, so a redeployed container needs only a new id; pasting a whole
+new curl takes precedence over that cell.
 
 `curls/` holds live credentials. When it is inside a git repo and not ignored,
 the UI warns and offers a button that appends its repo-relative path to the

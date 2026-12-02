@@ -57,7 +57,9 @@ portlog --service ui -n 20  # escape hatch for names that collide with commands
 human to paste or replace a curl after a container is redeployed. Do not start it
 unasked, and do not run it in a non-interactive session where the human cannot
 reach the printed URL. A stored curl that fails to parse: report the file path and
-ask the human to refresh it in `portlog ui` — do not hand-edit it.
+ask the human to refresh it in `portlog ui` — do not hand-edit it. Only the human
+may replace a container id there (full 64-hex); the agent never does that either,
+and never asks the UI to do it.
 
 ## Time windows — set in the URL, not in flags
 

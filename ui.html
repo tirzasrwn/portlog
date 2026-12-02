@@ -88,6 +88,12 @@
     scrollbar-width: none;
   }
   .cell-curl::-webkit-scrollbar { display: none; }
+  .cell-cid { display: block; width: 100%; font-family: var(--mono); font-size: .66rem;
+    color: var(--muted); background: transparent; border: 1px solid transparent;
+    border-radius: 4px; padding: .28rem .35rem; outline: none;
+    transition: border-color .12s ease, background .12s ease; }
+  .cell-cid:hover { border-color: var(--line); }
+  .cell-cid:focus { border-color: var(--mauve); background: var(--base); color: var(--ink); }
   .target { display: block; font-family: var(--mono); font-size: .68rem; color: var(--muted);
     padding: 0 .45rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .badge {
@@ -157,7 +163,7 @@
           <input class="cell-name" form="f-{{.Name}}" type="text" name="name" value="{{.Name}}" required pattern="[a-z0-9][a-z0-9._-]*" autocomplete="off" spellcheck="false" aria-label="Service name">
         </td>
         <td class="c-target">
-          {{if .Corrupt}}<span class="badge">unparseable</span>{{else}}<span class="target" title="{{.Host}}{{.Path}}">{{.Container}}</span>{{end}}
+          {{if .Corrupt}}<span class="badge">unparseable</span>{{else}}<input class="cell-cid" form="f-{{.Name}}" type="text" name="container" value="{{.Container}}" title="{{.Host}}{{.Path}}" maxlength="64" autocomplete="off" spellcheck="false" aria-label="Container id for {{.Name}}">{{end}}
         </td>
         <td class="c-upd"><span class="target" title="{{.UpdatedAt}}">{{.Updated}}</span></td>
         <td>
