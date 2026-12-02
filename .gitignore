@@ -5,6 +5,7 @@
 
 # stored portainer curl (contains api key + csrf token)
 curl.txt
+curls/
 
 # test artifacts
 *.test

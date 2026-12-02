@@ -41,6 +41,24 @@ xclip -o -selection clipboard | portlog -f -n 20
 `-f` follows by polling (`-i`, default `2s`), forces `timestamps=1` internally,
 strips timestamps from output, and defaults to `tail=200` when the URL has none.
 
+## Stored curls
+
+Curls can live in `./curls/<service>.curl` in the project directory. The human
+adds or refreshes them through `portlog ui`; you never edit those files and never
+print their contents — they are live credentials.
+
+```bash
+portlog --list              # service names only
+portlog api -n 50           # reads ./curls/api.curl
+portlog --service ui -n 20  # escape hatch for names that collide with commands
+```
+
+`portlog ui` is a loopback-only page (`http://127.0.0.1:<port>/?t=<token>`) for the
+human to paste or replace a curl after a container is redeployed. Do not start it
+unasked, and do not run it in a non-interactive session where the human cannot
+reach the printed URL. A stored curl that fails to parse: report the file path and
+ask the human to refresh it in `portlog ui` — do not hand-edit it.
+
 ## Time windows — set in the URL, not in flags
 
 `portlog` forwards every query param from the pasted URL; only `tail` has a flag.
@@ -106,3 +124,5 @@ Gone containers = gone logs.
 - Your access is scoped to the container named in the curl you were given. Locating
   other containers (listing, ID guessing, URL swapping) is out of scope — ask your
   human partner for the relevant service's curl instead.
+- `./curls/*.curl` are live credentials: never `cat`, echo, log, or paste their
+  contents. Read a service's logs with `portlog <service>`, nothing more.

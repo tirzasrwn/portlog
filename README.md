@@ -10,13 +10,20 @@ auth rotates.
 ## Usage
 
     portlog [-f] [-n N] [-i duration] '<curl-command>'
+    portlog [-f] [-n N] <service>
+    portlog --service <name> [-f] [-n N]
     pbpaste | portlog [-f] [-n N]
+    portlog --list
+    portlog ui [--addr 127.0.0.1:0] [--no-open]
 
 Flags:
 
     -f            follow new log lines (polls every -i seconds)
     -i duration   poll interval for follow mode (default 2s)
     -n N          override tail=N from the URL
+    --list        print stored service names only
+    --service     use the stored curl for this name (escape hatch for names
+                  that collide with commands)
 
 ## Examples
 
@@ -27,6 +34,26 @@ Flags:
 
     xclip -o -selection clipboard | portlog -f
     xclip -o -selection clipboard | portlog -n 50
+
+## Stored curls and the local UI
+
+To avoid editing a curl file by hand, store each service's curl under
+`./curls/<service>.curl` in the directory where you run portlog:
+
+    portlog ui            # opens a loopback-only editor, token in the URL
+    portlog --list        # api, worker, ...
+    portlog api -n 50     # fetch logs using curls/api.curl
+
+`portlog ui` binds to `127.0.0.1` only, prints
+`http://127.0.0.1:<port>/?t=<token>`, and refuses non-loopback addresses. The
+list masks cookies and the CSRF token; the edit page shows the raw curl.
+
+`curls/` holds live credentials. When it is inside a git repo and not ignored,
+the UI warns and offers a button that appends its repo-relative path to the
+repo's top-level `.gitignore`. Commit `curls/` and you commit your session.
+
+Service names match `[a-z0-9][a-z0-9._-]{0,63}`. A name that collides with a
+command (`ui`) is reachable with `portlog --service ui`.
 
 ## How it works
 

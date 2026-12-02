@@ -16,18 +16,25 @@ const usage = `portlog -- fetch Portainer container logs from a copied curl comm
 
 Usage:
   portlog [flags] <curl-command>
+  portlog [flags] <service>
+  portlog --service <name> [flags]
+  portlog --list
+  portlog ui [--addr 127.0.0.1:0] [--no-open]
   pbpaste | portlog [flags]
 
 Flags:
   -f            follow new log lines (polls every -i seconds)
   -i duration   poll interval for follow mode (default 2s)
   -n N          override tail=N from the URL (overrides tail only, not other params)
+  --list        list stored service names (uses curls/<name>.curl in $PWD)
+  --service     use the stored curl for this name
   -h            show this help
 
 Examples:
   portlog 'curl "https://10.1.100.10:9443/api/endpoints/2/.../logs?tail=100" -b "auth_tokens=...; portainer_api_key=...; _gorilla_csrf=..." -H "X-CSRF-Token: ..." -k'
   portlog -f < curl.txt
   xclip -b -o | portlog -f -n 10
+  portlog ui && portlog api -n 50
 `
 
 func main() {
