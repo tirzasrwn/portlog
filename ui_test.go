@@ -249,3 +249,16 @@ func TestListShowsCredentialBannerOutsideRepo(t *testing.T) {
 		t.Error("gitignore button shown outside a git repo")
 	}
 }
+
+func TestContainerID(t *testing.T) {
+	cases := map[string]string{
+		"/api/endpoints/2/docker/containers/8f3a1c2d9e4b/logs": "8f3a1c2d9e4b",
+		"/api/endpoints/3/docker/containers/abc/logs":          "abc",
+		"/api/endpoints/3/docker/version":                      "",
+	}
+	for path, want := range cases {
+		if got := containerID(path); got != want {
+			t.Errorf("containerID(%q) = %q, want %q", path, got, want)
+		}
+	}
+}

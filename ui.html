@@ -56,7 +56,7 @@
     font-weight: 600; padding: .4rem .45rem; border-bottom: 1px solid var(--line);
   }
   th.c-name, td.c-name { width: 12rem; }
-  th.c-target, td.c-target { width: 15rem; }
+  th.c-target, td.c-target { width: 9rem; }
   th.c-act, td.c-act { width: 4.6rem; }
   tbody tr:hover td { background: #FDFDFC; }
   td { padding: .2rem .2rem; border-bottom: 1px solid var(--line); vertical-align: middle; overflow: hidden; }
@@ -72,7 +72,9 @@
   .cell-curl {
     height: 2.1rem; resize: none; overflow-x: auto; overflow-y: hidden;
     white-space: pre; line-height: 1.35; color: #2F3437;
+    scrollbar-width: none;
   }
+  .cell-curl::-webkit-scrollbar { display: none; }
   .target { display: block; font-family: var(--mono); font-size: .68rem; color: var(--muted);
     padding: 0 .45rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .badge {
@@ -127,7 +129,7 @@
     <thead>
       <tr>
         <th class="c-name">service</th>
-        <th class="c-target">target</th>
+        <th class="c-target">container</th>
         <th>curl</th>
         <th class="c-act" aria-label="actions"></th>
       </tr>
@@ -140,7 +142,7 @@
           <input class="cell-name" form="f-{{.Name}}" type="text" name="name" value="{{.Name}}" required pattern="[a-z0-9][a-z0-9._-]*" autocomplete="off" spellcheck="false" aria-label="Service name">
         </td>
         <td class="c-target">
-          {{if .Corrupt}}<span class="badge">unparseable</span>{{else}}<span class="target" title="{{.Host}}{{.Path}}">{{.Host}}{{.Path}}</span>{{end}}
+          {{if .Corrupt}}<span class="badge">unparseable</span>{{else}}<span class="target" title="{{.Host}}{{.Path}}">{{.Container}}</span>{{end}}
         </td>
         <td>
           <textarea class="cell-curl" form="f-{{.Name}}" name="curl" required spellcheck="false" rows="1" aria-label="Raw curl for {{.Name}}">{{.Curl}}</textarea>

@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -87,11 +88,12 @@ func sameOrigin(r *http.Request) bool {
 }
 
 type serviceRow struct {
-	Name    string
-	Host    string
-	Path    string
-	Corrupt bool
-	Curl    string
+	Name      string
+	Host      string
+	Path      string
+	Container string
+	Corrupt   bool
+	Curl      string
 }
 
 type listPage struct {
@@ -132,6 +134,7 @@ func (s *uiServer) handleList(w http.ResponseWriter, r *http.Request) {
 		} else {
 			row.Host = hostOf(req)
 			row.Path = req.Path
+			row.Container = containerID(req.Path)
 		}
 		page.Rows = append(page.Rows, row)
 	}
@@ -206,6 +209,21 @@ func (s *uiServer) render(w http.ResponseWriter, status int, tmpl string, data a
 	if err := s.tpl.ExecuteTemplate(w, tmpl, data); err != nil {
 		return
 	}
+}
+
+var containerRE = regexp.MustCompile(`/containers/([0-9a-zA-Z]+)`)
+
+// containerID returns the container id from a Docker logs path.
+func containerID(path string) string {
+	m := containerRE.FindStringSubmatch(path)
+	if len(m) < 2 {
+		return ""
+	}
+	id := m[1]
+	if len(id) > 12 {
+		return id[:12]
+	}
+	return id
 }
 
 func hostOf(req *Request) string {
