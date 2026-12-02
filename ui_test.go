@@ -11,36 +11,6 @@ import (
 	"testing"
 )
 
-func TestMaskSecrets(t *testing.T) {
-	in := `curl 'https://h/api/endpoints/2/docker/containers/abc/logs?tail=5' -H 'X-CSRF-Token: SUPERSECRETCSRF' -b 'portainer_api_key=SUPERKEY123; other=OTHER456'`
-	got := maskSecrets(in)
-	for _, secret := range []string{"SUPERSECRETCSRF", "SUPERKEY123", "OTHER456"} {
-		if strings.Contains(got, secret) {
-			t.Errorf("maskSecrets leaked %q: %s", secret, got)
-		}
-	}
-	if !strings.Contains(got, "https://h/api/endpoints/2/docker/containers/abc/logs") {
-		t.Errorf("maskSecrets dropped the URL: %s", got)
-	}
-	if maskSecrets("not a curl") != "not a curl" {
-		t.Error("unparseable input should pass through unchanged")
-	}
-}
-
-func TestMaskValue(t *testing.T) {
-	cases := map[string]string{
-		"":       "",
-		"ab":     "…",
-		"abcd":   "…",
-		"abcdef": "ab…ef",
-	}
-	for in, want := range cases {
-		if got := maskValue(in); got != want {
-			t.Errorf("maskValue(%q) = %q, want %q", in, got, want)
-		}
-	}
-}
-
 const goodCurl = `curl 'https://h/api/endpoints/2/docker/containers/abc/logs?tail=5' -H 'X-CSRF-Token: tok' -b 'portainer_api_key=k'`
 
 func newTestServer(t *testing.T) (*uiServer, http.Handler) {
@@ -101,17 +71,11 @@ func TestSaveListEditDelete(t *testing.T) {
 	if rec.Code != http.StatusOK || !strings.Contains(body, "api") {
 		t.Fatalf("list status = %d", rec.Code)
 	}
-	for _, leak := range []string{"portainer_api_key=k", "X-CSRF-Token: tok"} {
-		if strings.Contains(body, leak) {
-			t.Errorf("list view leaked %q", leak)
-		}
+	if !strings.Contains(body, "portainer_api_key=k") || !strings.Contains(body, "containers/abc/logs") {
+		t.Fatal("row does not show the editable curl")
 	}
-
-	rec = httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/?t=testtoken&edit=api", nil))
-	editBody := rec.Body.String()
-	if rec.Code != http.StatusOK || !strings.Contains(editBody, "containers/abc/logs") || !strings.Contains(editBody, "portainer_api_key=k") {
-		t.Fatalf("edit status = %d, raw curl missing", rec.Code)
+	if !strings.Contains(body, `action="/save?t=testtoken"`) {
+		t.Error("row has no save action")
 	}
 
 	if rec := postForm(h, "/delete?t=testtoken", url.Values{"name": {"api"}}); rec.Code != http.StatusSeeOther {
@@ -173,8 +137,11 @@ func TestCorruptFileRendersEditableRow(t *testing.T) {
 	if !strings.Contains(body, "unparseable") {
 		t.Error("corrupt row not marked unparseable")
 	}
-	if !strings.Contains(body, "/delete") || !strings.Contains(body, "edit=broken") {
-		t.Error("corrupt row is not editable/deletable")
+	if !strings.Contains(body, `formaction="/delete?t=testtoken"`) {
+		t.Error("corrupt row is not deletable")
+	}
+	if !strings.Contains(body, "<textarea") || !strings.Contains(body, "&lt;&lt;truncated") {
+		t.Error("corrupt row is not editable")
 	}
 }
 

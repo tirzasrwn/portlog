@@ -46,7 +46,7 @@ To avoid editing a curl file by hand, store each service's curl under
 
 `portlog ui` binds to `127.0.0.1` only, prints
 `http://127.0.0.1:<port>/?t=<token>`, and refuses non-loopback addresses. The
-list masks cookies and the CSRF token; opening a service shows its raw curl.
+every service is shown with its raw curl in an editable field; the page warns that it holds live credentials.
 
 `curls/` holds live credentials. When it is inside a git repo and not ignored,
 the UI warns and offers a button that appends its repo-relative path to the

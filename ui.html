@@ -14,7 +14,6 @@
     --line: #EAEAEA;
     --red-bg: #FDEBEC; --red-fg: #9F2F2D;
     --yellow-fg: #956400;
-    --green-bg: #EDF3EC; --green-fg: #346538;
     --sans: "SF Pro Display", "Helvetica Neue", "Segoe UI", system-ui, sans-serif;
     --serif: "Iowan Old Style", "Palatino Linotype", "Georgia", serif;
     --mono: "SF Mono", "JetBrains Mono", ui-monospace, monospace;
@@ -25,16 +24,15 @@
     font-family: var(--sans); font-size: 15px; line-height: 1.6;
     -webkit-font-smoothing: antialiased;
   }
-  .shell { max-width: 60rem; margin: 0 auto; padding: 4.5rem 1.5rem 6rem; }
+  .shell { max-width: 60rem; margin: 0 auto; padding: 3rem 1.5rem 5rem; }
   .kicker {
     font-family: var(--mono); font-size: .7rem; letter-spacing: .12em;
     text-transform: uppercase; color: var(--muted); margin: 0 0 1.25rem;
   }
   h1 {
-    font-family: var(--serif); font-weight: 400; font-size: 2.6rem;
-    letter-spacing: -.03em; line-height: 1.08; margin: 0 0 .9rem;
+    font-family: var(--serif); font-weight: 400; font-size: 1.5rem;
+    letter-spacing: -.02em; line-height: 1.1; margin: 0 0 1.75rem;
   }
-  .lede { color: var(--muted); max-width: 34rem; margin: 0 0 3rem; }
   h2 {
     font-family: var(--mono); font-size: .72rem; font-weight: 600;
     letter-spacing: .12em; text-transform: uppercase; color: var(--muted);
@@ -56,99 +54,71 @@
   .notice p + p { margin-top: .35rem; }
   .notice form { margin-top: .7rem; }
   .stack { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
-  .row { display: grid; grid-template-columns: minmax(8rem, 13rem) minmax(0, 1fr) auto;
-    gap: 1.5rem; padding: 1.35rem .25rem; border-bottom: 1px solid var(--line);
-    align-items: start; }
-  @media (prefers-reduced-motion: no-preference) {
-    .row { animation: rise .6s cubic-bezier(.16,1,.3,1) both; }
-    .row:nth-child(2) { animation-delay: .05s; }
-    .row:nth-child(3) { animation-delay: .1s; }
-    .row:nth-child(4) { animation-delay: .15s; }
-    .row:nth-child(5) { animation-delay: .2s; }
+  .row { padding: 1.4rem .25rem 1.6rem; border-bottom: 1px solid var(--line); }
+  .row-head { display: flex; align-items: baseline; gap: .7rem; flex-wrap: wrap; margin-bottom: .55rem; }
+  .svc-name {
+    font-family: var(--mono); font-size: .95rem; font-weight: 600; color: var(--ink);
+    background: transparent; border: 1px solid transparent; border-radius: 5px;
+    padding: .22rem .4rem; margin-left: -.4rem; min-width: 7rem;
+    transition: border-color .15s ease, background .15s ease;
   }
-  @keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
-  @media (prefers-reduced-motion: reduce) { .row { animation: none; } }
-  .row.open { background: var(--surface); }
-  .name { font-family: var(--mono); font-weight: 600; font-size: .95rem; margin: 0; }
-  .meta { margin: .35rem 0 0; font-family: var(--mono); font-size: .72rem;
-    color: var(--muted); word-break: break-all; }
-  pre {
-    margin: 0; font-family: var(--mono); font-size: .74rem; line-height: 1.55;
-    color: #2F3437; background: var(--bone); border: 1px solid var(--line);
-    border-radius: 6px; padding: .7rem .8rem; white-space: pre-wrap;
-    word-break: break-all; max-height: 7.5rem; overflow: auto;
-  }
+  .svc-name:hover { border-color: var(--line); }
+  .svc-name:focus { outline: none; border-color: #B9B7B0; background: var(--surface); }
+  .meta { margin: 0; font-family: var(--mono); font-size: .72rem; color: var(--muted); word-break: break-all; }
   .badge {
     display: inline-block; border-radius: 9999px; font-size: .66rem;
     letter-spacing: .05em; text-transform: uppercase; padding: .18em .6em;
     background: var(--red-bg); color: var(--red-fg); font-weight: 600;
   }
-  .badge.ok { background: var(--green-bg); color: var(--green-fg); }
-  .actions { display: flex; align-items: center; gap: .4rem; }
-  a.act, button.act {
-    font: inherit; font-size: .78rem; line-height: 1; color: #2F3437;
-    background: transparent; border: 1px solid var(--line); border-radius: 5px;
-    padding: .45rem .6rem; display: inline-flex; align-items: center; gap: .35rem;
-    text-decoration: none; cursor: pointer;
-    transition: background .15s ease, transform .1s ease;
+  textarea {
+    width: 100%; height: 8.5rem; resize: vertical; outline: none;
+    font-family: var(--mono); font-size: .78rem; line-height: 1.55; color: #2F3437;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
+    padding: .7rem .8rem; transition: border-color .15s ease;
   }
-  a.act:hover, button.act:hover { background: var(--bone); }
-  a.act:active, button.act:active { transform: scale(.98); }
-  button.act.danger { color: var(--red-fg); border-color: #F3D6D7; }
-  button.act.danger:hover { background: var(--red-bg); }
-  .editor {
-    grid-column: 1 / -1; border-top: 1px dashed #DCDBD8; margin-top: .35rem;
-    padding-top: 1.1rem;
-  }
-  .editor .inner { display: grid; grid-template-columns: minmax(0, 1fr); gap: .2rem; }
-  .editor-foot { display: flex; align-items: center; gap: .6rem; margin-top: 1rem; flex-wrap: wrap; }
+  textarea:focus { border-color: #B9B7B0; }
+  .row-foot { display: flex; align-items: center; gap: .5rem; margin-top: .8rem; }
   .primary {
-    font: inherit; font-size: .86rem; background: var(--ink); color: #fff;
-    border: 0; border-radius: 5px; padding: .6rem 1.1rem; cursor: pointer;
+    font: inherit; font-size: .8rem; background: var(--ink); color: #fff;
+    border: 0; border-radius: 5px; padding: .5rem .85rem; cursor: pointer;
+    display: inline-flex; align-items: center; gap: .35rem;
     transition: background .15s ease, transform .1s ease;
   }
   .primary:hover { background: #333333; }
   .primary:active { transform: scale(.98); }
   .ghost-danger {
     font: inherit; font-size: .78rem; color: var(--red-fg); background: transparent;
-    border: 1px solid #F3D6D7; border-radius: 5px; padding: .5rem .75rem;
-    cursor: pointer; transition: background .15s ease, transform .1s ease;
+    border: 1px solid #F3D6D7; border-radius: 5px; padding: .45rem .7rem;
+    cursor: pointer; display: inline-flex; align-items: center; gap: .35rem;
+    transition: background .15s ease, transform .1s ease;
   }
   .ghost-danger:hover { background: var(--red-bg); }
   .ghost-danger:active { transform: scale(.98); }
   .empty { border: 1px dashed #DCDBD8; border-radius: 8px; padding: 2rem 1.5rem;
     color: var(--muted); text-align: center; margin: 0 0 .5rem; }
-  .panel { background: var(--surface); border: 1px solid var(--line);
-    border-radius: 8px; padding: 1.75rem 1.75rem 1.5rem; margin-top: 3rem; }
-  label { display: block; font-family: var(--mono); font-size: .72rem;
-    letter-spacing: .08em; text-transform: uppercase; color: var(--muted);
-    margin: 1.4rem 0 .45rem; }
-  label:first-of-type { margin-top: 0; }
-  input[type=text], textarea {
-    width: 100%; font-family: var(--mono); font-size: .82rem; color: var(--ink);
+  .add { border-top: 1px solid var(--line); padding: 1rem .25rem 0; margin-top: .25rem; }
+  .add-form { display: flex; gap: .6rem; align-items: flex-start; }
+  .add-name {
+    font-family: var(--mono); font-size: .82rem; color: var(--ink);
     background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
-    padding: .65rem .75rem; outline: none; transition: border-color .15s ease;
+    padding: .55rem .65rem; width: 12rem; flex: 0 0 auto; outline: none;
   }
-  input[type=text] { max-width: 22rem; }
-  textarea { height: 10rem; line-height: 1.55; resize: vertical; }
-  .editor textarea { height: 12rem; }
-  input[type=text]:focus, textarea:focus { border-color: #B9B7B0; }
-  .hint { font-size: .78rem; color: var(--muted); margin: .5rem 0 0; }
-  .form-foot { display: flex; align-items: center; gap: 1rem; margin-top: 1.4rem; }
+  .add-name:focus { border-color: #B9B7B0; }
+  .add textarea { flex: 1 1 auto; height: 3.6rem; font-size: .8rem; padding: .55rem .7rem; }
+  .add .primary { flex: 0 0 auto; padding: .6rem 1rem; }
 </style>
 </head>
 <body>
 <main class="shell">
   <p class="kicker">portlog · local curl store</p>
   <h1>Stored curls</h1>
-  <p class="lede">One file per service in <code>curls/&lt;name&gt;.curl</code>. Replace the curl after a container is redeployed; the name stays the same. The list is masked — open a service to see and edit its raw curl.</p>
 
   <div class="notice">
     <span class="ico" aria-hidden="true">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.4-3 8.3-7 10-4-1.7-7-5.6-7-10V6l7-3z"/><path d="M12 9v4"/><path d="M12 16.5h.01"/></svg>
     </span>
     <div>
-      <p><strong>These files hold live credentials.</strong> Never commit, echo, or paste them.</p>
+      <p><strong>This page shows live credentials.</strong> Never commit, echo, or paste them.</p>
       {{if .GitWarn}}
       <p>This repo does not ignore <code>{{.GitRelPath}}</code>.</p>
       <form method="post" action="/gitignore?t={{.Token}}">
@@ -162,50 +132,25 @@
   {{if .Rows}}
   <div class="stack">
     {{range .Rows}}
-    <article class="row{{if .Editing}} open{{end}}">
-      <div>
-        <p class="name">{{.Name}}</p>
-        {{if .Corrupt}}<p class="meta"><span class="badge">unparseable</span></p>{{else}}<p class="meta">{{.Host}}</p>{{end}}
-      </div>
-      {{if .Corrupt}}
-      <div><p class="meta" style="margin-top:0">The stored text is not a curl command. Fix or delete it.</p></div>
-      {{else}}
-      <div>
-        <p class="meta" style="margin-top:0">{{.Path}}</p>
-        <pre>{{.Preview}}</pre>
-      </div>
-      {{end}}
-      <div class="actions">
-        {{if .Editing}}
-        <a class="act" href="/?t={{$.Token}}">Close</a>
-        {{else}}
-        <a class="act" href="/?t={{$.Token}}&amp;edit={{.Name}}">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
-          Edit
-        </a>
-        {{end}}
-        <form method="post" action="/delete?t={{$.Token}}" style="margin:0">
-          <input type="hidden" name="name" value="{{.Name}}">
-          <button class="act danger" type="submit">
+    <article class="row">
+      <form method="post" action="/save?t={{$.Token}}">
+        <div class="row-head">
+          <input class="svc-name" type="text" name="name" value="{{.Name}}" size="{{len .Name}}" required pattern="[a-z0-9][a-z0-9._-]*" autocomplete="off" spellcheck="false" aria-label="Service name">
+          {{if .Corrupt}}<span class="badge">unparseable</span>{{end}}
+          <p class="meta">{{if .Corrupt}}The stored text is not a curl command. Fix or delete it.{{else}}{{.Host}} · {{.Path}}{{end}}</p>
+        </div>
+        <textarea name="curl" required spellcheck="false" aria-label="Raw curl for {{.Name}}">{{.Curl}}</textarea>
+        <div class="row-foot">
+          <button class="primary" type="submit">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l4 4L19 6"/></svg>
+            Save
+          </button>
+          <button class="ghost-danger" type="submit" formmethod="post" formaction="/delete?t={{$.Token}}" formnovalidate>
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/></svg>
             Delete
           </button>
-        </form>
-      </div>
-      {{if .Editing}}
-      <div class="editor">
-        <form method="post" action="/save?t={{$.Token}}">
-          <label for="name-{{.Name}}">Service name</label>
-          <input id="name-{{.Name}}" type="text" name="name" value="{{.Name}}" required pattern="[a-z0-9][a-z0-9._-]*" autocomplete="off" spellcheck="false">
-          <label for="curl-{{.Name}}">Raw curl</label>
-          <textarea id="curl-{{.Name}}" name="curl" required spellcheck="false">{{.Curl}}</textarea>
-          <p class="hint">Rename by changing the service name; the old file is not removed. Then read logs with <kbd>portlog {{.Name}}</kbd>.</p>
-          <div class="editor-foot">
-            <button class="primary" type="submit">Save changes</button>
-          </div>
-        </form>
-      </div>
-      {{end}}
+        </div>
+      </form>
     </article>
     {{end}}
   </div>
@@ -213,17 +158,11 @@
   <p class="empty">No stored curls yet. Paste one below.</p>
   {{end}}
 
-  <section class="panel">
-    <h2>Add or replace a curl</h2>
-    <form method="post" action="/save?t={{.Token}}">
-      <label for="name">Service name</label>
-      <input id="name" type="text" name="name" required pattern="[a-z0-9][a-z0-9._-]*" placeholder="api" autocomplete="off" spellcheck="false">
-      <label for="curl">Copied curl</label>
-      <textarea id="curl" name="curl" required spellcheck="false" placeholder="curl 'https://.../containers/<id>/logs?...' -H 'X-CSRF-Token: ...' -b 'portainer_api_key=...'"></textarea>
-      <p class="hint">Save over an existing name to update it, then read logs with <kbd>portlog &lt;service&gt;</kbd>.</p>
-      <div class="form-foot">
-        <button class="primary" type="submit">Save curl</button>
-      </div>
+  <section class="add">
+    <form class="add-form" method="post" action="/save?t={{.Token}}">
+      <input class="add-name" id="name" type="text" name="name" required pattern="[a-z0-9][a-z0-9._-]*" placeholder="new service" autocomplete="off" spellcheck="false" aria-label="New service name">
+      <textarea id="curl" name="curl" required spellcheck="false" placeholder="Paste a curl for a new service, or overwrite an existing one by using its name." aria-label="Copied curl"></textarea>
+      <button class="primary" type="submit">Add</button>
     </form>
   </section>
 </main>
