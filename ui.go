@@ -4,11 +4,17 @@ import (
 	"crypto/rand"
 	_ "embed"
 	"encoding/hex"
+	"flag"
+	"fmt"
 	"html/template"
+	"net"
 	"net/http"
 	"net/url"
+	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -274,4 +280,89 @@ func maskSecrets(curlText string) string {
 		return m[:loc[4]] + maskValue(m[loc[4]:loc[5]])
 	})
 	return out
+}
+
+// normalizeUIAddr accepts a bare port, localhost, ::1, or a 127.0.0.0/8 literal.
+func normalizeUIAddr(addr string) (string, error) {
+	if addr == "" {
+		return "127.0.0.1:0", nil
+	}
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		if p, perr := strconv.Atoi(addr); perr == nil && p >= 0 && p <= 65535 {
+			return "127.0.0.1:" + addr, nil
+		}
+		return "", fmt.Errorf("invalid --addr %q: use host:port or a port", addr)
+	}
+	if _, err := strconv.Atoi(port); err != nil {
+		return "", fmt.Errorf("invalid port in --addr %q", addr)
+	}
+	if strings.EqualFold(host, "localhost") {
+		ips, err := net.LookupHost(host)
+		if err != nil {
+			return "", fmt.Errorf("resolve localhost: %w", err)
+		}
+		for _, s := range ips {
+			ip := net.ParseIP(s)
+			if ip == nil || !ip.IsLoopback() {
+				return "", fmt.Errorf("localhost resolves to non-loopback %s", s)
+			}
+		}
+		return addr, nil
+	}
+	ip := net.ParseIP(host)
+	if ip == nil {
+		return "", fmt.Errorf("--addr host %q is not an IP address or localhost", host)
+	}
+	if !ip.IsLoopback() {
+		return "", fmt.Errorf("--addr %q is not loopback; the UI refuses non-local access", addr)
+	}
+	return addr, nil
+}
+
+// run binds the UI to a loopback address, prints the token URL, and serves.
+func (s *uiServer) run(addr string, openBrowser bool) error {
+	norm, err := normalizeUIAddr(addr)
+	if err != nil {
+		return err
+	}
+	ln, err := net.Listen("tcp", norm)
+	if err != nil {
+		return fmt.Errorf("listen: %w", err)
+	}
+	tcp, ok := ln.Addr().(*net.TCPAddr)
+	if !ok || !tcp.IP.IsLoopback() {
+		ln.Close()
+		return fmt.Errorf("refusing to serve on non-loopback address %s", ln.Addr())
+	}
+	url := "http://" + ln.Addr().String() + "/?t=" + s.token
+	fmt.Fprintln(os.Stderr, url)
+	if openBrowser {
+		go openInBrowser(url)
+	}
+	return http.Serve(ln, s.handler())
+}
+
+func openInBrowser(url string) {
+	for _, bin := range []string{"xdg-open", "open"} {
+		if _, err := exec.LookPath(bin); err == nil {
+			exec.Command(bin, url).Start()
+			return
+		}
+	}
+}
+
+// runUI is the `portlog ui` subcommand.
+func runUI(args []string) error {
+	fs := flag.NewFlagSet("ui", flag.ContinueOnError)
+	addr := fs.String("addr", "127.0.0.1:0", "loopback address to serve on")
+	noOpen := fs.Bool("no-open", false, "do not open a browser")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	s, err := newUIServer(defaultStoreDir)
+	if err != nil {
+		return err
+	}
+	return s.run(*addr, !*noOpen)
 }

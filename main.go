@@ -157,8 +157,3 @@ func printServices(w io.Writer, dir string) error {
 	}
 	return nil
 }
-
-// runUI starts the local curl editor; implemented in ui.go.
-func runUI(args []string) error {
-	return errors.New("ui not implemented")
-}

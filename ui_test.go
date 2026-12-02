@@ -227,3 +227,24 @@ func TestPostGitignoreWritesRelativePath(t *testing.T) {
 		t.Errorf(".gitignore = %q, want svc/api/curls/", b)
 	}
 }
+
+func TestNormalizeUIAddr(t *testing.T) {
+	ok := map[string]string{
+		"":               "127.0.0.1:0",
+		"8080":           "127.0.0.1:8080",
+		"127.0.0.1:9000": "127.0.0.1:9000",
+		"localhost:9000": "localhost:9000",
+		"[::1]:9000":     "[::1]:9000",
+	}
+	for in, want := range ok {
+		got, err := normalizeUIAddr(in)
+		if err != nil || got != want {
+			t.Errorf("normalizeUIAddr(%q) = %q, %v; want %q", in, got, err, want)
+		}
+	}
+	for _, in := range []string{"0.0.0.0:8080", "192.168.1.5:8080", "example.com:80", "::1:8080", "-1"} {
+		if _, err := normalizeUIAddr(in); err == nil {
+			t.Errorf("normalizeUIAddr(%q) accepted a non-loopback address", in)
+		}
+	}
+}
