@@ -77,7 +77,10 @@
     padding: .7rem .8rem; transition: border-color .15s ease;
   }
   textarea:focus { border-color: #B9B7B0; }
-  .row-foot { display: flex; align-items: center; gap: .5rem; margin-top: .8rem; }
+  .row-body { display: flex; gap: .6rem; align-items: flex-start; }
+  .row-body textarea { flex: 1 1 auto; }
+  .row-actions { display: flex; flex-direction: column; gap: .4rem; flex: 0 0 auto; }
+  .row-actions .primary, .row-actions .ghost-danger { justify-content: center; min-width: 6.2rem; }
   .primary {
     font: inherit; font-size: .8rem; background: var(--ink); color: #fff;
     border: 0; border-radius: 5px; padding: .5rem .85rem; cursor: pointer;
@@ -139,16 +142,18 @@
           {{if .Corrupt}}<span class="badge">unparseable</span>{{end}}
           <p class="meta">{{if .Corrupt}}The stored text is not a curl command. Fix or delete it.{{else}}{{.Host}} · {{.Path}}{{end}}</p>
         </div>
-        <textarea name="curl" required spellcheck="false" aria-label="Raw curl for {{.Name}}">{{.Curl}}</textarea>
-        <div class="row-foot">
-          <button class="primary" type="submit">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l4 4L19 6"/></svg>
-            Save
-          </button>
-          <button class="ghost-danger" type="submit" formmethod="post" formaction="/delete?t={{$.Token}}" formnovalidate>
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/></svg>
-            Delete
-          </button>
+        <div class="row-body">
+          <textarea name="curl" required spellcheck="false" aria-label="Raw curl for {{.Name}}">{{.Curl}}</textarea>
+          <div class="row-actions">
+            <button class="primary" type="submit">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l4 4L19 6"/></svg>
+              Save
+            </button>
+            <button class="ghost-danger" type="submit" formmethod="post" formaction="/delete?t={{$.Token}}" formnovalidate>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/></svg>
+              Delete
+            </button>
+          </div>
         </div>
       </form>
     </article>
