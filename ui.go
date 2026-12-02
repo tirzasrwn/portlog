@@ -118,6 +118,7 @@ func (s *uiServer) handleList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	page := listPage{Token: s.token}
+
 	if st, ok := gitStoreStatus(s.dir); ok && !st.Ignored {
 		page.GitWarn = true
 		page.GitRelPath = filepath.ToSlash(st.RelPath) + "/"

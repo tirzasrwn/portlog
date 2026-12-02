@@ -25,15 +25,15 @@
 <h1>portlog curls</h1>
 <p class="hint">Each service is a file in <code>curls/&lt;name&gt;.curl</code>. Re-paste the curl after a container is redeployed. The list is masked; open Edit to see the raw curl.</p>
 
-{{if .GitWarn}}
 <div style="border:1px solid #e0b400;background:#fff8e1;padding:.6rem .8rem;margin:0 0 1.5rem;">
-  <strong>These files hold credentials and are not gitignored.</strong>
-  Add <code>{{.GitRelPath}}</code> to this repo's <code>.gitignore</code>.
+  <strong>These files hold live credentials.</strong> Never commit, echo, or paste them.
+  {{if .GitWarn}}
+  This repo does not ignore <code>{{.GitRelPath}}</code>.
   <form class="inline" method="post" action="/gitignore?t={{.Token}}">
     <button type="submit">Add to .gitignore</button>
   </form>
+  {{end}}
 </div>
-{{end}}
 
 {{if .Rows}}
 <table>

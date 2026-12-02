@@ -149,3 +149,19 @@ func TestGitStoreStatusOutsideRepo(t *testing.T) {
 		t.Error("ok = true outside a git repo, want false")
 	}
 }
+
+func TestGitStoreStatusIgnoredWithoutStoreDir(t *testing.T) {
+	root := t.TempDir()
+	initGitRepo(t, root)
+	nested := filepath.Join(root, "svc", "api")
+	if err := os.MkdirAll(nested, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, ".gitignore"), []byte("svc/api/curls/\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	st, ok := gitStoreStatus(filepath.Join(nested, "curls"))
+	if !ok || !st.Ignored {
+		t.Errorf("Ignored = %v, ok = %v; want true, true for an existing rule and a missing store dir", st.Ignored, ok)
+	}
+}

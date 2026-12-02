@@ -248,3 +248,37 @@ func TestNormalizeUIAddr(t *testing.T) {
 		}
 	}
 }
+
+func TestParseCurlErrorDoesNotEchoInput(t *testing.T) {
+	_, err := parseCurl("portainer_api_key=SECRETCOOKIEVALUE")
+	if err == nil {
+		t.Fatal("expected a parse error")
+	}
+	if strings.Contains(err.Error(), "SECRETCOOKIEVALUE") {
+		t.Errorf("parse error leaked input: %v", err)
+	}
+	if _, err := parseCurl(`curl 'https://h/?portainer_api_key=SECRETKEYINURL' -H 'X-CSRF-Token: t' -b 'portainer_api_key=k'`); err != nil {
+		if strings.Contains(err.Error(), "SECRETKEYINURL") {
+			t.Errorf("parse error leaked URL: %v", err)
+		}
+	}
+}
+
+func TestListShowsCredentialBannerOutsideRepo(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	_, h := newTestServer(t)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/?t=testtoken", nil))
+	body := rec.Body.String()
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d", rec.Code)
+	}
+	if !strings.Contains(strings.ToLower(body), "credential") {
+		t.Error("no credential warning outside a git repo")
+	}
+	if strings.Contains(body, "/gitignore") {
+		t.Error("gitignore button shown outside a git repo")
+	}
+}

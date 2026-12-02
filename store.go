@@ -147,7 +147,7 @@ func gitStoreStatus(storeAbs string) (gitStore, bool) {
 		return gitStore{}, false
 	}
 	st := gitStore{TopLevel: top, RelPath: rel}
-	err = exec.Command("git", "-C", runDir, "check-ignore", "-q", rel).Run()
+	err = exec.Command("git", "-C", top, "check-ignore", "-q", "--no-index", "--", rel+"/").Run()
 	if err == nil {
 		st.Ignored = true
 		return st, true

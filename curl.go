@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"net/url"
 	"strings"
@@ -24,7 +25,7 @@ func parseCurl(input string) (*Request, error) {
 		return nil, fmt.Errorf("empty curl input")
 	}
 	if strings.ToLower(args[0]) != "curl" {
-		return nil, fmt.Errorf("input must start with `curl`, got %q", args[0])
+		return nil, fmt.Errorf("input must start with `curl`")
 	}
 	args = args[1:]
 
@@ -81,10 +82,15 @@ func parseCurl(input string) (*Request, error) {
 
 	u, err := url.Parse(rawURL)
 	if err != nil {
+		// Do not echo rawURL: it can carry query-string credentials.
+		var uerr *url.Error
+		if errors.As(err, &uerr) {
+			err = uerr.Err
+		}
 		return nil, fmt.Errorf("parse URL: %w", err)
 	}
 	if u.Scheme == "" || u.Host == "" {
-		return nil, fmt.Errorf("URL missing scheme or host: %q", rawURL)
+		return nil, fmt.Errorf("URL missing scheme or host")
 	}
 
 	req.BaseURL = u.Scheme + "://" + u.Host

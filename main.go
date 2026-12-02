@@ -68,20 +68,22 @@ func main() {
 		os.Exit(2)
 	}
 
-	var input string
+	var input, source string
 	switch {
 	case *service != "" && flag.NArg() == 1:
 		fmt.Fprintln(os.Stderr, "portlog: give either --service or a positional argument, not both")
 		os.Exit(2)
 	case *service != "":
 		text, err := readService(defaultStoreDir, *service)
+		source, _ = servicePath(defaultStoreDir, *service)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "portlog: no stored curl for", strconv.Quote(*service)+";", "run portlog --list or portlog ui")
 			os.Exit(1)
 		}
 		input = text
 	case flag.NArg() == 1:
-		text, err := resolveInputArg(flag.Arg(0), defaultStoreDir)
+		text, src, err := resolveInputArg(flag.Arg(0), defaultStoreDir)
+		source = src
 		if err != nil {
 			if errors.Is(err, os.ErrNotExist) {
 				fmt.Fprintln(os.Stderr, "portlog: no stored curl for", strconv.Quote(flag.Arg(0))+";", "run portlog --list or portlog ui")
@@ -106,9 +108,9 @@ func main() {
 		os.Exit(2)
 	}
 
-	req, err := parseCurl(input)
+	req, err := parseInput(input, source)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "portlog: parse:", err)
+		fmt.Fprintln(os.Stderr, "portlog:", err)
 		os.Exit(1)
 	}
 	if *tailN > 0 {
@@ -136,19 +138,32 @@ func main() {
 
 // resolveInputArg returns an inline curl unchanged, otherwise reads the stored
 // curl for a service name in dir.
-func resolveInputArg(arg, dir string) (string, error) {
+func resolveInputArg(arg, dir string) (text, source string, err error) {
 	trimmed := strings.TrimSpace(arg)
 	if strings.HasPrefix(strings.ToLower(trimmed), "curl") {
-		return trimmed, nil
+		return trimmed, "", nil
 	}
-	text, err := readService(dir, trimmed)
+	text, err = readService(dir, trimmed)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return "", fmt.Errorf("no stored curl for %q: %w", trimmed, err)
+			return "", "", fmt.Errorf("no stored curl for %q: %w", trimmed, err)
 		}
-		return "", err
+		return "", "", err
 	}
-	return text, nil
+	source, _ = servicePath(dir, trimmed)
+	return text, source, nil
+}
+
+// parseInput parses a curl, naming the file when it came from the store.
+func parseInput(text, source string) (*Request, error) {
+	req, err := parseCurl(text)
+	if err != nil {
+		if source != "" {
+			return nil, fmt.Errorf("%s: %w", source, err)
+		}
+		return nil, err
+	}
+	return req, nil
 }
 
 // printServices writes stored service names, one per line, never contents.
