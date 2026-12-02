@@ -163,7 +163,7 @@
           <input class="cell-name" form="f-{{.Name}}" type="text" name="name" value="{{.Name}}" required pattern="[a-z0-9][a-z0-9._-]*" autocomplete="off" spellcheck="false" aria-label="Service name">
         </td>
         <td class="c-target">
-          {{if .Corrupt}}<span class="badge">unparseable</span>{{else}}<input class="cell-cid" form="f-{{.Name}}" type="text" name="container" value="{{.Container}}" title="{{.Host}}{{.Path}}" maxlength="64" autocomplete="off" spellcheck="false" aria-label="Container id for {{.Name}}">{{end}}
+          {{if .Corrupt}}<span class="badge">unparseable</span>{{else}}<input class="cell-cid" form="f-{{.Name}}" type="text" name="container" value="{{.Container}}" title="{{.Host}}{{.Path}}" autocomplete="off" spellcheck="false" aria-label="Container id for {{.Name}}">{{end}}
         </td>
         <td class="c-upd"><span class="target" title="{{.UpdatedAt}}">{{.Updated}}</span></td>
         <td>

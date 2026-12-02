@@ -251,19 +251,6 @@ func TestListShowsCredentialBannerOutsideRepo(t *testing.T) {
 	}
 }
 
-func TestContainerID(t *testing.T) {
-	cases := map[string]string{
-		"/api/endpoints/2/docker/containers/8f3a1c2d9e4b/logs": "8f3a1c2d9e4b",
-		"/api/endpoints/3/docker/containers/abc/logs":          "abc",
-		"/api/endpoints/3/docker/version":                      "",
-	}
-	for path, want := range cases {
-		if got := containerID(path); got != want {
-			t.Errorf("containerID(%q) = %q, want %q", path, got, want)
-		}
-	}
-}
-
 func TestRelTime(t *testing.T) {
 	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
 	cases := map[string]string{
@@ -387,7 +374,7 @@ func TestSavePastedCurlWinsOverStaleContainer(t *testing.T) {
 func TestSaveRejectsBadContainer(t *testing.T) {
 	s, h := newTestServer(t)
 	postForm(h, "/save?t=testtoken", url.Values{"name": {"api"}, "curl": {goodCurl}})
-	for _, bad := range []string{"abc", strings.ToUpper(fullID), fullID + "/x"} {
+	for _, bad := range []string{"def", strings.ToUpper(fullID), fullID + "/x"} {
 		rec := postForm(h, "/save?t=testtoken", url.Values{"name": {"api"}, "curl": {goodCurl}, "container": {bad}})
 		if rec.Code != http.StatusBadRequest {
 			t.Errorf("container %q status = %d, want 400", bad, rec.Code)
@@ -421,5 +408,72 @@ func TestListHasContainerField(t *testing.T) {
 	body := rec.Body.String()
 	if !strings.Contains(body, `name="container"`) || !strings.Contains(body, `value="abc"`) {
 		t.Error("container cell is not an editable field with the current id")
+	}
+}
+
+func TestSaveKeepsNonHexIDWhenTextareaEdited(t *testing.T) {
+	s, h := newTestServer(t)
+	if err := writeService(s.dir, "api", goodCurl); err != nil {
+		t.Fatal(err)
+	}
+	edited := strings.Replace(goodCurl, "tail=5", "tail=99", 1)
+	rec := postForm(h, "/save?t=testtoken", url.Values{"name": {"api"}, "curl": {edited}, "container": {"abc"}})
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	got, _ := readService(s.dir, "api")
+	if !strings.Contains(got, "tail=99") || !strings.Contains(got, "containers/abc/") {
+		t.Errorf("stored curl = %q", got)
+	}
+}
+
+func TestSavePastedCurlWithSamePrefixWins(t *testing.T) {
+	s, h := newTestServer(t)
+	stored := `curl 'https://h/api/endpoints/2/docker/containers/myapp-blue/logs' -H 'X-CSRF-Token: tok' -b 'portainer_api_key=k'`
+	if err := writeService(s.dir, "api", stored); err != nil {
+		t.Fatal(err)
+	}
+	fresh := strings.Replace(stored, "myapp-blue", "myapp-green", 1)
+	rec := postForm(h, "/save?t=testtoken", url.Values{"name": {"api"}, "curl": {fresh}, "container": {"myapp-blue"}})
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("status = %d", rec.Code)
+	}
+	if got, _ := readService(s.dir, "api"); !strings.Contains(got, "myapp-green") {
+		t.Errorf("pasted curl lost: %q", got)
+	}
+}
+
+func TestRewriteTouchesOnlyTheURL(t *testing.T) {
+	in := `curl -H 'Referer: https://h/containers/HEADERID/logs' 'https://h/api/endpoints/2/docker/containers/abc/logs' -H 'X-CSRF-Token: tok' -b 'portainer_api_key=k'`
+	got, err := rewriteContainer(in, fullID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, "/containers/HEADERID/") {
+		t.Errorf("header rewritten: %s", got)
+	}
+	if !strings.Contains(got, "/containers/"+fullID+"/") {
+		t.Errorf("url not rewritten: %s", got)
+	}
+}
+
+func TestContainerSegmentIsLiteralAndFull(t *testing.T) {
+	in := `curl 'https://h/api/endpoints/2/docker/containers/` + fullID + `-blue/logs' -H 'X-CSRF-Token: tok' -b 'portainer_api_key=k'`
+	if got := containerSegment(in); got != fullID+"-blue" {
+		t.Errorf("containerSegment = %q, want %q", got, fullID+"-blue")
+	}
+}
+
+func TestSaveCorruptStoredWithContainerLeavesFile(t *testing.T) {
+	s, h := newTestServer(t)
+	if err := writeService(s.dir, "api", "<<truncated"); err != nil {
+		t.Fatal(err)
+	}
+	rec := postForm(h, "/save?t=testtoken", url.Values{"name": {"api"}, "curl": {"<<truncated"}, "container": {fullID}})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", rec.Code)
+	}
+	if got, _ := readService(s.dir, "api"); got != "<<truncated" {
+		t.Errorf("file changed: %q", got)
 	}
 }

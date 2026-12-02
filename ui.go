@@ -149,7 +149,7 @@ func (s *uiServer) handleList(w http.ResponseWriter, r *http.Request) {
 		} else {
 			row.Host = hostOf(req)
 			row.Path = req.Path
-			row.Container = containerID(req.Path)
+			row.Container = containerSegment(text)
 		}
 		page.Rows = append(page.Rows, row)
 	}
@@ -215,11 +215,16 @@ func (s *uiServer) applyContainerField(name, text, container string) (string, er
 		return text, nil
 	}
 	stored, err := readService(s.dir, name)
-	storedID := ""
-	if err == nil {
-		storedID = containerID(stored)
+	if err != nil {
+		// New service or a rename: no stored text to compare against.
+		return text, nil
 	}
-	if containerID(text) != storedID {
+	storedSeg := containerSegment(stored)
+	if containerSegment(text) != storedSeg {
+		// The human pasted a whole new curl; the field is stale.
+		return text, nil
+	}
+	if container == storedSeg {
 		return text, nil
 	}
 	if !validContainerID(container) {
@@ -279,7 +284,6 @@ func relTime(t, now time.Time) string {
 }
 
 var (
-	containerRE   = regexp.MustCompile(`/containers/([0-9a-zA-Z]+)`)
 	containerPath = regexp.MustCompile(`/containers/[^/?#]+`)
 	fullIDRE      = regexp.MustCompile(`^[0-9a-f]{64}$`)
 )
@@ -289,24 +293,39 @@ func validContainerID(s string) bool {
 	return fullIDRE.MatchString(s)
 }
 
+// containerSegment returns the literal container segment from the curl's URL path.
+func containerSegment(curlText string) string {
+	req, err := parseCurl(curlText)
+	if err != nil {
+		return ""
+	}
+	loc := containerPath.FindStringIndex(req.Path)
+	if loc == nil {
+		return ""
+	}
+	return strings.TrimPrefix(req.Path[loc[0]:loc[1]], "/containers/")
+}
+
 // rewriteContainer swaps the container id in the curl's logs path.
 func rewriteContainer(curlText, id string) (string, error) {
-	loc := containerPath.FindStringIndex(curlText)
+	req, err := parseCurl(curlText)
+	if err != nil {
+		return "", err
+	}
+	loc := containerPath.FindStringIndex(req.Path)
 	if loc == nil {
 		return "", errors.New("curl has no container in its path")
 	}
-	return curlText[:loc[0]] + "/containers/" + id + curlText[loc[1]:], nil
+	newPath := req.Path[:loc[0]] + "/containers/" + id + req.Path[loc[1]:]
+	base := req.BaseURL + req.Path
+	pos := strings.Index(curlText, base)
+	if pos < 0 {
+		return "", errors.New("cannot locate the URL in the curl")
+	}
+	return curlText[:pos] + req.BaseURL + newPath + curlText[pos+len(base):], nil
 }
 
 // containerID returns the container id from a Docker logs path.
-func containerID(path string) string {
-	m := containerRE.FindStringSubmatch(path)
-	if len(m) < 2 {
-		return ""
-	}
-	return m[1]
-}
-
 func hostOf(req *Request) string {
 	u, err := url.Parse(req.BaseURL)
 	if err != nil {
