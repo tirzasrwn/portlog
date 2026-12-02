@@ -7,6 +7,7 @@ import (
 	"html/template"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"regexp"
 	"strings"
 )
@@ -38,6 +39,7 @@ func (s *uiServer) handler() http.Handler {
 	mux.HandleFunc("/save", s.handleSave)
 	mux.HandleFunc("/edit", s.handleEdit)
 	mux.HandleFunc("/delete", s.handleDelete)
+	mux.HandleFunc("/gitignore", s.handleGitignore)
 	return s.requireToken(mux)
 }
 
@@ -89,8 +91,10 @@ type serviceRow struct {
 }
 
 type listPage struct {
-	Token string
-	Rows  []serviceRow
+	Token      string
+	Rows       []serviceRow
+	GitWarn    bool
+	GitRelPath string
 }
 
 func (s *uiServer) handleList(w http.ResponseWriter, r *http.Request) {
@@ -108,6 +112,10 @@ func (s *uiServer) handleList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	page := listPage{Token: s.token}
+	if st, ok := gitStoreStatus(s.dir); ok && !st.Ignored {
+		page.GitWarn = true
+		page.GitRelPath = filepath.ToSlash(st.RelPath) + "/"
+	}
 	for _, name := range names {
 		text, err := readService(s.dir, name)
 		if err != nil {
@@ -170,6 +178,25 @@ func (s *uiServer) handleEdit(w http.ResponseWriter, r *http.Request) {
 		Name  string
 		Curl  string
 	}{s.token, name, text})
+}
+
+// handleGitignore appends the store's repo-relative path to the top-level
+// .gitignore. It only runs when the human clicks the button.
+func (s *uiServer) handleGitignore(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	st, ok := gitStoreStatus(s.dir)
+	if !ok {
+		http.Error(w, "not inside a git repository", http.StatusBadRequest)
+		return
+	}
+	if err := appendGitignore(st.TopLevel, st.RelPath); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
 func (s *uiServer) handleDelete(w http.ResponseWriter, r *http.Request) {

@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -81,5 +82,70 @@ func TestListMissingDir(t *testing.T) {
 func TestServicePathRejectsTraversal(t *testing.T) {
 	if _, err := servicePath("curls", "../x"); err == nil {
 		t.Error("servicePath accepted ../x")
+	}
+}
+
+func initGitRepo(t *testing.T, root string) {
+	t.Helper()
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	cmd := exec.Command("git", "init", "-q")
+	cmd.Dir = root
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v %s", err, out)
+	}
+}
+
+func TestGitStoreStatusNested(t *testing.T) {
+	root := t.TempDir()
+	initGitRepo(t, root)
+	nested := filepath.Join(root, "svc", "api", "curls")
+	if err := os.MkdirAll(nested, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	st, ok := gitStoreStatus(nested)
+	if !ok {
+		t.Fatal("gitStoreStatus not ok inside a repo")
+	}
+	if st.Ignored {
+		t.Error("Ignored = true before any ignore rule")
+	}
+	if want := filepath.Join("svc", "api", "curls"); st.RelPath != want {
+		t.Errorf("RelPath = %q, want %q", st.RelPath, want)
+	}
+	if err := appendGitignore(st.TopLevel, st.RelPath); err != nil {
+		t.Fatalf("appendGitignore: %v", err)
+	}
+	st2, ok := gitStoreStatus(nested)
+	if !ok || !st2.Ignored {
+		t.Error("Ignored = false after appendGitignore")
+	}
+	b, err := os.ReadFile(filepath.Join(root, ".gitignore"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(string(b), "svc/api/curls/") != 1 {
+		t.Errorf(".gitignore = %q, want one svc/api/curls/ line", b)
+	}
+	if err := appendGitignore(st.TopLevel, st.RelPath); err != nil {
+		t.Fatalf("second appendGitignore: %v", err)
+	}
+	b, _ = os.ReadFile(filepath.Join(root, ".gitignore"))
+	if strings.Count(string(b), "svc/api/curls/") != 1 {
+		t.Errorf("duplicate line after second append: %q", b)
+	}
+}
+
+func TestGitStoreStatusOutsideRepo(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	dir := filepath.Join(t.TempDir(), "curls")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := gitStoreStatus(dir); ok {
+		t.Error("ok = true outside a git repo, want false")
 	}
 }
