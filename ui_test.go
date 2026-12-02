@@ -351,3 +351,62 @@ func TestRewriteContainer(t *testing.T) {
 		t.Error("path without /containers/ should error")
 	}
 }
+
+func TestSaveRewritesContainerWhenTextareaUntouched(t *testing.T) {
+	s, h := newTestServer(t)
+	if rec := postForm(h, "/save?t=testtoken", url.Values{"name": {"api"}, "curl": {goodCurl}}); rec.Code != http.StatusSeeOther {
+		t.Fatal(rec.Code)
+	}
+	rec := postForm(h, "/save?t=testtoken", url.Values{"name": {"api"}, "curl": {goodCurl}, "container": {fullID}})
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	got, _ := readService(s.dir, "api")
+	if !strings.Contains(got, "containers/"+fullID+"/") {
+		t.Errorf("stored curl not rewritten: %s", got)
+	}
+	if !strings.Contains(got, "portainer_api_key=k") || !strings.Contains(got, "X-CSRF-Token: tok") {
+		t.Error("rewrite changed the credentials")
+	}
+}
+
+func TestSavePastedCurlWinsOverStaleContainer(t *testing.T) {
+	s, h := newTestServer(t)
+	postForm(h, "/save?t=testtoken", url.Values{"name": {"api"}, "curl": {goodCurl}})
+	newCurl := strings.Replace(goodCurl, "containers/abc", "containers/def", 1)
+	rec := postForm(h, "/save?t=testtoken", url.Values{"name": {"api"}, "curl": {newCurl}, "container": {fullID}})
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("status = %d", rec.Code)
+	}
+	got, _ := readService(s.dir, "api")
+	if !strings.Contains(got, "containers/def/") || strings.Contains(got, fullID) {
+		t.Errorf("stale container overwrote the pasted curl: %s", got)
+	}
+}
+
+func TestSaveRejectsBadContainer(t *testing.T) {
+	s, h := newTestServer(t)
+	postForm(h, "/save?t=testtoken", url.Values{"name": {"api"}, "curl": {goodCurl}})
+	for _, bad := range []string{"abc", strings.ToUpper(fullID), fullID + "/x"} {
+		rec := postForm(h, "/save?t=testtoken", url.Values{"name": {"api"}, "curl": {goodCurl}, "container": {bad}})
+		if rec.Code != http.StatusBadRequest {
+			t.Errorf("container %q status = %d, want 400", bad, rec.Code)
+		}
+	}
+	if got, _ := readService(s.dir, "api"); !strings.Contains(got, "containers/abc/") {
+		t.Errorf("file changed after a rejected id: %s", got)
+	}
+}
+
+func TestSaveContainerWithoutContainersPath(t *testing.T) {
+	s, h := newTestServer(t)
+	noContainer := `curl 'https://h/api/endpoints/2/docker/version' -H 'X-CSRF-Token: tok' -b 'portainer_api_key=k'`
+	postForm(h, "/save?t=testtoken", url.Values{"name": {"api"}, "curl": {noContainer}})
+	rec := postForm(h, "/save?t=testtoken", url.Values{"name": {"api"}, "curl": {noContainer}, "container": {fullID}})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", rec.Code)
+	}
+	if got, _ := readService(s.dir, "api"); got != noContainer+"\n" && got != noContainer {
+		t.Errorf("file changed on a rejected rewrite: %q", got)
+	}
+}

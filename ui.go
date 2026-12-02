@@ -174,6 +174,11 @@ func (s *uiServer) handleSave(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid curl: "+err.Error(), http.StatusBadRequest)
 		return
 	}
+	text, err := s.applyContainerField(name, text, strings.TrimSpace(r.PostFormValue("container")))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
 	if !strings.HasSuffix(text, "\n") {
 		text += "\n"
 	}
@@ -201,6 +206,33 @@ func (s *uiServer) handleGitignore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, "/", http.StatusSeeOther)
+}
+
+// applyContainerField rewrites the curl to a new container id only when the
+// textarea still holds the stored curl. A pasted curl wins over a stale field.
+func (s *uiServer) applyContainerField(name, text, container string) (string, error) {
+	if container == "" {
+		return text, nil
+	}
+	stored, err := readService(s.dir, name)
+	storedID := ""
+	if err == nil {
+		storedID = containerID(stored)
+	}
+	if containerID(text) != storedID {
+		return text, nil
+	}
+	if !validContainerID(container) {
+		return "", errors.New("container must be a full 64-character lowercase hex id")
+	}
+	rewritten, err := rewriteContainer(text, container)
+	if err != nil {
+		return "", err
+	}
+	if _, err := parseCurl(rewritten); err != nil {
+		return "", fmt.Errorf("rewritten curl is invalid: %w", err)
+	}
+	return rewritten, nil
 }
 
 func (s *uiServer) handleDelete(w http.ResponseWriter, r *http.Request) {
@@ -272,11 +304,7 @@ func containerID(path string) string {
 	if len(m) < 2 {
 		return ""
 	}
-	id := m[1]
-	if len(id) > 12 {
-		return id[:12]
-	}
-	return id
+	return m[1]
 }
 
 func hostOf(req *Request) string {
