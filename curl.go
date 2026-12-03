@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"regexp"
 	"strings"
 )
 
@@ -184,11 +185,24 @@ func tokenize(input string) ([]string, error) {
 	return out, nil
 }
 
-// derivedLogsPath turns a stored exec request into the logs request for the
-// same container. Any other path is returned unchanged.
-func derivedLogsPath(path string) string {
+var containerLogsPathRE = regexp.MustCompile(`/containers/[^/]+/logs$`)
+
+// prepareLogsRequest validates the path and completes a request derived from an
+// exec curl: the logs stream flags and a bounded tail that exec curls never carry.
+func prepareLogsRequest(req *Request) error {
+	path := strings.TrimSuffix(req.Path, "/")
 	if strings.HasSuffix(path, "/exec") {
-		return strings.TrimSuffix(path, "/exec") + "/logs"
+		path = strings.TrimSuffix(path, "/exec") + "/logs"
+		req.Params.Del("timestamps")
+		req.Params.Set("stdout", "1")
+		req.Params.Set("stderr", "1")
+		if req.Params.Get("tail") == "" {
+			req.Params.Set("tail", "200")
+		}
 	}
-	return path
+	if !containerLogsPathRE.MatchString(path) {
+		return fmt.Errorf("URL is not a Portainer container logs endpoint")
+	}
+	req.Path = path
+	return nil
 }

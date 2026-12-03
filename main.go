@@ -113,7 +113,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "portlog:", err)
 		os.Exit(1)
 	}
-	req.Path = derivedLogsPath(req.Path)
+	if err := prepareLogsRequest(req); err != nil {
+		fmt.Fprintln(os.Stderr, "portlog:", err)
+		os.Exit(1)
+	}
 	if *tailN > 0 {
 		req.Params.Set("tail", strconv.Itoa(*tailN))
 	}
