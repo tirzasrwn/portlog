@@ -54,6 +54,40 @@ func TestFollowFilter(t *testing.T) {
 			want: []string{"x", "x", "x"},
 		},
 		{
+			name:  "two new identical copies in one poll at the boundary both print",
+			first: []string{t1 + " old"},
+			polls: [][]string{{t1 + " old", t1 + " new", t1 + " new"}},
+			want:  []string{"old", "new", "new"},
+		},
+		{
+			name:  "three new identical copies in one poll at the boundary all print",
+			first: []string{t1 + " old"},
+			polls: [][]string{{t1 + " old", t1 + " new", t1 + " new", t1 + " new"}},
+			want:  []string{"old", "new", "new", "new"},
+		},
+		{
+			name:  "multiple new identical copies beyond a known copy all print",
+			first: []string{t1 + " x"},
+			polls: [][]string{{t1 + " x", t1 + " x", t1 + " x"}},
+			want:  []string{"x", "x", "x"},
+		},
+		{
+			name:  "empty first batch then new lines",
+			polls: [][]string{{t1 + " a", t1 + " b"}},
+			want:  []string{"a", "b"},
+		},
+		{
+			name:  "all-unparseable first batch keeps zero boundary",
+			first: []string{"garbage one", "garbage two"},
+			polls: [][]string{{t1 + " a"}},
+			want:  []string{"garbage one", "garbage two", "a"},
+		},
+		{
+			name:  "zero-time timestamp after empty first batch does not panic",
+			polls: [][]string{{"0001-01-01T00:00:00Z zero"}},
+			want:  []string{"zero"},
+		},
+		{
 			name:  "newer timestamp resets boundary multiset",
 			first: []string{t1 + " a"},
 			polls: [][]string{
@@ -76,9 +110,7 @@ func TestFollowFilter(t *testing.T) {
 			var f followFilter
 			var got []string
 			for _, line := range tt.first {
-				if msg, ok := f.prime(line); ok {
-					got = append(got, msg)
-				}
+				got = append(got, f.prime(line))
 			}
 			for _, poll := range tt.polls {
 				got = append(got, f.poll(poll)...)
