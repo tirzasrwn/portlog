@@ -58,9 +58,11 @@ repo's top-level `.gitignore`. Commit `curls/` and you commit your session.
 Service names match `[a-z0-9][a-z0-9._-]{0,63}`. A name that collides with a
 command (`ui`) is reachable with `portlog --service ui`.
 
-`portsh` (container exec) reads the same store: `portsh api-exec` runs
-`curls/api-exec.curl`, and `portsh ui` opens this editor. Keep an `-exec` suffix
-for exec curls (`api` logs, `api-exec` exec) so names do not collide.
+`portsh` (container exec) reads the same store: `portsh api` runs
+`curls/api.curl`, and `portsh ui` opens this editor. One curl per container is
+enough: a logs curl works for `portsh` (it derives the `/exec` request and drops
+the logs query) and an exec curl works for `portlog` (it swaps `/exec` for
+`/logs`). An `-exec` suffix is optional, not required.
 
 ## How it works
 

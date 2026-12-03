@@ -61,11 +61,11 @@ ask the human to refresh it in `portlog ui` — do not hand-edit it. Only the hu
 may replace a container id there (full 64-hex); the agent never does that either,
 and never asks the UI to do it.
 
-The same store is shared with `portsh`, which reads `./curls/<name>.curl` for an
-exec curl and offers `portsh ui` as a shortcut to this editor. Convention: `api`
-holds the logs curl and `api-exec` the exec curl for the same container. Use
-`portsh` when the debug needs a shell in the container, `portlog` when it needs
-logs.
+The same store is shared with `portsh`, which reads `./curls/<name>.curl` and
+offers `portsh ui` as a shortcut to this editor. One curl per container is
+enough: an exec curl works here (the `/exec` path is swapped for `/logs`), and a
+logs curl works for `portsh` (it derives `/exec` and drops the logs query). Use
+`portsh` when the debug needs a shell, `portlog` when it needs logs.
 
 ## Time windows — set in the URL, not in flags
 
