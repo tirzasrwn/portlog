@@ -251,7 +251,11 @@ func (s *uiServer) handleDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := deleteService(s.dir, name); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		status := http.StatusInternalServerError
+		if errors.Is(err, os.ErrNotExist) {
+			status = http.StatusNotFound
+		}
+		http.Error(w, err.Error(), status)
 		return
 	}
 	http.Redirect(w, r, "/", http.StatusSeeOther)
@@ -346,7 +350,7 @@ func normalizeUIAddr(addr string) (string, error) {
 		}
 		return "", fmt.Errorf("invalid --addr %q: use host:port or a port", addr)
 	}
-	if _, err := strconv.Atoi(port); err != nil {
+	if p, err := strconv.Atoi(port); err != nil || p < 0 || p > 65535 {
 		return "", fmt.Errorf("invalid port in --addr %q", addr)
 	}
 	if strings.EqualFold(host, "localhost") {

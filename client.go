@@ -4,6 +4,7 @@ import (
 	"crypto/tls"
 	"net/http"
 	"net/url"
+	"sort"
 	"time"
 )
 
@@ -40,6 +41,7 @@ func buildRequestWithPath(req *Request, path string, params url.Values) (*http.R
 	for k, v := range req.Cookies {
 		cookieParts = append(cookieParts, k+"="+v)
 	}
+	sort.Strings(cookieParts)
 	r.Header.Set("Cookie", joinSemicolons(cookieParts))
 	return r, nil
 }

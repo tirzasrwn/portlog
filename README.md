@@ -19,7 +19,7 @@ auth rotates.
 Flags:
 
     -f            follow new log lines (polls every -i seconds)
-    -i duration   poll interval for follow mode (default 2s)
+    -i duration   poll interval for follow mode (default 2s, must be > 0)
     -n N          override tail=N from the URL
     --list        print stored service names only
     --service     use the stored curl for this name (escape hatch for names
@@ -67,8 +67,10 @@ the logs query) and an exec curl works for `portlog` (it swaps `/exec` for
 ## How it works
 
 The Portainer container logs endpoint returns either a JSON array of
-strings (Portainer-wrapped) or Docker's raw multiplexed stream
-(`application/vnd.docker.raw-stream`). portlog auto-detects which.
+strings (Portainer-wrapped) or Docker's raw log stream. portlog auto-detects
+which. A multiplexed stream is trusted only when every frame header validates;
+an unframed TTY stream is printed as-is, and lines split across frames are
+rejoined rather than given artificial newlines.
 
 ### Portainer version compatibility
 

@@ -146,6 +146,14 @@ func TestCorruptFileRendersEditableRow(t *testing.T) {
 	}
 }
 
+func TestDeleteMissingReturns404(t *testing.T) {
+	_, h := newTestServer(t)
+	rec := postForm(h, "/delete?t=testtoken", url.Values{"name": {"gone"}})
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want 404", rec.Code)
+	}
+}
+
 func TestSaveRequiresPost(t *testing.T) {
 	_, h := newTestServer(t)
 	rec := httptest.NewRecorder()
@@ -210,9 +218,9 @@ func TestNormalizeUIAddr(t *testing.T) {
 			t.Errorf("normalizeUIAddr(%q) = %q, %v; want %q", in, got, err, want)
 		}
 	}
-	for _, in := range []string{"0.0.0.0:8080", "192.168.1.5:8080", "example.com:80", "::1:8080", "-1"} {
+	for _, in := range []string{"0.0.0.0:8080", "192.168.1.5:8080", "example.com:80", "::1:8080", "-1", "127.0.0.1:99999", "[::1]:70000"} {
 		if _, err := normalizeUIAddr(in); err == nil {
-			t.Errorf("normalizeUIAddr(%q) accepted a non-loopback address", in)
+			t.Errorf("normalizeUIAddr(%q) accepted a bad address", in)
 		}
 	}
 }

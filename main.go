@@ -30,6 +30,8 @@ Flags:
   --service     use the stored curl for this name
   -h            show this help
 
+Flags may appear before or after the service name or curl command.
+
 Examples:
   portlog 'curl "https://10.1.100.10:9443/api/endpoints/2/.../logs?tail=100" -b "auth_tokens=...; portainer_api_key=...; _gorilla_csrf=..." -H "X-CSRF-Token: ..." -k'
   portlog -f < curl.txt
@@ -52,7 +54,12 @@ func main() {
 	list := flag.Bool("list", false, "list stored service names")
 	service := flag.String("service", "", "use the stored curl for this service name")
 	flag.Usage = func() { fmt.Fprint(os.Stderr, usage) }
-	flag.Parse()
+	flag.CommandLine.Parse(reorderArgs(os.Args[1:]))
+
+	if err := validateFollowInterval(*follow, *interval); err != nil {
+		fmt.Fprintln(os.Stderr, "portlog:", err)
+		os.Exit(2)
+	}
 
 	if *list {
 		if err := printServices(os.Stdout, defaultStoreDir); err != nil {
@@ -138,6 +145,64 @@ func main() {
 		os.Exit(1)
 	}
 	writeLines(lines)
+}
+
+// reorderArgs moves portlog's own flags, and the values they consume, ahead of
+// positional arguments so flags may follow the service name or curl command.
+// Unknown flags, and single-token curl commands, are left untouched.
+func reorderArgs(args []string) []string {
+	flags := make([]string, 0, len(args))
+	pos := make([]string, 0, len(args))
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		if !isPortlogFlag(arg) {
+			pos = append(pos, arg)
+			continue
+		}
+		flags = append(flags, arg)
+		if strings.Contains(arg, "=") || isBoolFlag(arg) || i+1 == len(args) {
+			continue
+		}
+		i++
+		flags = append(flags, args[i])
+	}
+	return append(flags, pos...)
+}
+
+func isPortlogFlag(arg string) bool {
+	if len(arg) < 2 || arg[0] != '-' {
+		return false
+	}
+	switch flagName(arg) {
+	case "f", "i", "n", "list", "service", "h", "help":
+		return true
+	}
+	return false
+}
+
+func isBoolFlag(arg string) bool {
+	switch flagName(arg) {
+	case "f", "list", "h", "help":
+		return true
+	}
+	return false
+}
+
+func flagName(arg string) string {
+	name := strings.TrimLeft(arg, "-")
+	if i := strings.IndexByte(name, '='); i >= 0 {
+		name = name[:i]
+	}
+	return name
+}
+
+// validateFollowInterval rejects a non-positive poll interval in follow mode,
+// which would otherwise panic inside time.NewTicker.
+func validateFollowInterval(follow bool, interval time.Duration) error {
+	if follow && interval <= 0 {
+		return errors.New("-i must be greater than zero")
+	}
+	return nil
 }
 
 // resolveInputArg returns an inline curl unchanged, otherwise reads the stored

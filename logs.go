@@ -68,9 +68,13 @@ func doFetch(ctx context.Context, c *http.Client, req *Request, params url.Value
 }
 
 // parseLogBody accepts either a JSON array of strings (Portainer sometimes)
-// or Docker's raw multiplexed stream (the default). In the multiplexed stream
-// each frame is header(8) + payload, with header = streamType(1) + padding(3)
-// + size(4, big-endian). Stream types: 0=stdin, 1=stdout, 2=stderr.
+// or Docker's multiplexed stream. In the multiplexed stream each frame is
+// header(8) + payload, with header = streamType(1) + padding(3) + size(4,
+// big-endian). Stream types: 0=stdin, 1=stdout, 2=stderr.
+//
+// A container with a TTY gets the raw stream with no framing at all, so the
+// multiplexed framing is only trusted when the whole body validates; anything
+// else is treated as raw text.
 func parseLogBody(body []byte) ([]string, error) {
 	if len(body) == 0 {
 		return nil, nil
@@ -82,26 +86,68 @@ func parseLogBody(body []byte) ([]string, error) {
 		}
 		return lines, nil
 	}
-	return parseDockerStream(body), nil
+	if payloads, ok := dockerPayloads(body); ok {
+		return splitLines(payloads), nil
+	}
+	return splitLines(body), nil
 }
 
-func parseDockerStream(body []byte) []string {
-	var lines []string
-	for i := 0; i+8 <= len(body); {
+// dockerPayloads greedily parses a sequence of multiplexed frames and returns
+// their payloads concatenated in frame order. A valid prefix is kept: when the
+// remaining bytes are too short or the next header/size is invalid, those bytes
+// are appended verbatim instead of discarding the frames already parsed. It
+// reports false only when no valid frame was seen, so callers fall back to raw
+// text for TTY/unframed bodies.
+func dockerPayloads(body []byte) ([]byte, bool) {
+	payloads := make([]byte, 0, len(body))
+	frames := 0
+	sawPayload := false
+	for i := 0; i < len(body); {
+		start := i
+		if len(body)-i < 8 {
+			if frames == 0 {
+				return nil, false
+			}
+			payloads = append(payloads, body[start:]...)
+			break
+		}
+		stream := body[i]
+		if stream > 2 || body[i+1] != 0 || body[i+2] != 0 || body[i+3] != 0 {
+			if frames == 0 {
+				return nil, false
+			}
+			payloads = append(payloads, body[start:]...)
+			break
+		}
 		size := binary.BigEndian.Uint32(body[i+4 : i+8])
 		i += 8
-		if uint32(i) > uint32(len(body)) || size > uint32(len(body)-i) {
-			size = uint32(len(body) - i)
-		}
-		payload := body[i : i+int(size)]
-		i += int(size)
-
-		for _, l := range strings.Split(string(payload), "\n") {
-			if l == "" {
-				continue
+		if uint64(size) > uint64(len(body)-i) {
+			if frames == 0 {
+				return nil, false
 			}
-			lines = append(lines, l)
+			payloads = append(payloads, body[start:]...)
+			break
 		}
+		payloads = append(payloads, body[i:i+int(size)]...)
+		if size > 0 {
+			sawPayload = true
+		}
+		i += int(size)
+		frames++
+	}
+	// A body made only of zero-size frames would otherwise vanish silently.
+	return payloads, frames > 0 && sawPayload
+}
+
+// splitLines splits text into lines, keeping interior empty lines and dropping
+// the empty string a single trailing newline would otherwise produce.
+func splitLines(text []byte) []string {
+	if len(text) == 0 {
+		return nil
+	}
+	lines := strings.Split(string(text), "\n")
+	if lines[len(lines)-1] == "" {
+		lines = lines[:len(lines)-1]
 	}
 	return lines
 }

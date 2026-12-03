@@ -5,8 +5,10 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestResolveInputArg(t *testing.T) {
@@ -47,6 +49,48 @@ func TestPrintServices(t *testing.T) {
 	buf.Reset()
 	if err := printServices(&buf, t.TempDir()); err != nil || buf.Len() != 0 {
 		t.Errorf("empty store = %q, %v, want empty and nil", buf.String(), err)
+	}
+}
+
+func TestReorderArgs(t *testing.T) {
+	const curlArg = `curl "https://invalid.example/api/endpoints/2/docker/containers/abc/logs" -H "X-CSRF-Token: t" -b "portainer_api_key=k"`
+	tests := []struct {
+		name string
+		in   []string
+		want []string
+	}{
+		{"tail after service", []string{"api", "-n", "50"}, []string{"-n", "50", "api"}},
+		{"follow after service", []string{"api", "-f"}, []string{"-f", "api"}},
+		{"flags before service unchanged", []string{"-n", "50", "api"}, []string{"-n", "50", "api"}},
+		{"service flag with value", []string{"--service", "api", "-n", "50"}, []string{"--service", "api", "-n", "50"}},
+		{"interval before service unchanged", []string{"-i", "5s", "api"}, []string{"-i", "5s", "api"}},
+		{"follow after curl", []string{curlArg, "-f"}, []string{"-f", curlArg}},
+		{"curl token is never split", []string{"curl 'https://h' -n 5 -f", "-f"}, []string{"-f", "curl 'https://h' -n 5 -f"}},
+		{"equals form after service", []string{"api", "-n=50"}, []string{"-n=50", "api"}},
+		{"negative interval value stays with flag", []string{"api", "-i", "-1s", "-f"}, []string{"-i", "-1s", "-f", "api"}},
+		{"list untouched", []string{"--list"}, []string{"--list"}},
+		{"unknown flag not reordered", []string{"api", "--bogus"}, []string{"api", "--bogus"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := reorderArgs(tt.in); !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("reorderArgs(%q) = %q, want %q", tt.in, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestValidateFollowInterval(t *testing.T) {
+	if err := validateFollowInterval(true, 2*time.Second); err != nil {
+		t.Errorf("positive interval = %v, want nil", err)
+	}
+	if err := validateFollowInterval(false, 0); err != nil {
+		t.Errorf("zero interval without follow = %v, want nil", err)
+	}
+	for _, d := range []time.Duration{0, -time.Second} {
+		if err := validateFollowInterval(true, d); err == nil {
+			t.Errorf("interval %v with follow = nil, want error", d)
+		}
 	}
 }
 
