@@ -183,3 +183,12 @@ func tokenize(input string) ([]string, error) {
 	flush()
 	return out, nil
 }
+
+// derivedLogsPath turns a stored exec request into the logs request for the
+// same container. Any other path is returned unchanged.
+func derivedLogsPath(path string) string {
+	if strings.HasSuffix(path, "/exec") {
+		return strings.TrimSuffix(path, "/exec") + "/logs"
+	}
+	return path
+}

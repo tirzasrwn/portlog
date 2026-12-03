@@ -42,3 +42,17 @@ func TestParseCurlNewerPortainer(t *testing.T) {
 		t.Errorf("tail = %q, want %q", req.Params.Get("tail"), "100")
 	}
 }
+
+func TestDerivedLogsPath(t *testing.T) {
+	cases := map[string]string{
+		"/api/endpoints/2/docker/containers/abc/exec":       "/api/endpoints/2/docker/containers/abc/logs",
+		"/api/endpoints/2/docker/v1.41/containers/abc/exec": "/api/endpoints/2/docker/v1.41/containers/abc/logs",
+		"/api/endpoints/2/docker/containers/abc/logs":       "/api/endpoints/2/docker/containers/abc/logs",
+		"/api/endpoints/2/docker/version":                   "/api/endpoints/2/docker/version",
+	}
+	for in, want := range cases {
+		if got := derivedLogsPath(in); got != want {
+			t.Errorf("derivedLogsPath(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
