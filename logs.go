@@ -92,28 +92,51 @@ func parseLogBody(body []byte) ([]string, error) {
 	return splitLines(body), nil
 }
 
-// dockerPayloads validates the whole body as a sequence of multiplexed frames
-// and returns their payloads concatenated in stream order. It reports false if
-// any frame header is malformed, so callers can fall back to raw text.
+// dockerPayloads greedily parses a sequence of multiplexed frames and returns
+// their payloads concatenated in frame order. A valid prefix is kept: when the
+// remaining bytes are too short or the next header/size is invalid, those bytes
+// are appended verbatim instead of discarding the frames already parsed. It
+// reports false only when no valid frame was seen, so callers fall back to raw
+// text for TTY/unframed bodies.
 func dockerPayloads(body []byte) ([]byte, bool) {
-	var payloads []byte
+	payloads := make([]byte, 0, len(body))
+	frames := 0
+	sawPayload := false
 	for i := 0; i < len(body); {
+		start := i
 		if len(body)-i < 8 {
-			return nil, false
+			if frames == 0 {
+				return nil, false
+			}
+			payloads = append(payloads, body[start:]...)
+			break
 		}
 		stream := body[i]
 		if stream > 2 || body[i+1] != 0 || body[i+2] != 0 || body[i+3] != 0 {
-			return nil, false
+			if frames == 0 {
+				return nil, false
+			}
+			payloads = append(payloads, body[start:]...)
+			break
 		}
 		size := binary.BigEndian.Uint32(body[i+4 : i+8])
 		i += 8
 		if uint64(size) > uint64(len(body)-i) {
-			return nil, false
+			if frames == 0 {
+				return nil, false
+			}
+			payloads = append(payloads, body[start:]...)
+			break
 		}
 		payloads = append(payloads, body[i:i+int(size)]...)
+		if size > 0 {
+			sawPayload = true
+		}
 		i += int(size)
+		frames++
 	}
-	return payloads, true
+	// A body made only of zero-size frames would otherwise vanish silently.
+	return payloads, frames > 0 && sawPayload
 }
 
 // splitLines splits text into lines, keeping interior empty lines and dropping

@@ -67,6 +67,26 @@ func TestParseLogBody(t *testing.T) {
 			want: []string{"a", "b"},
 		},
 		{
+			name: "valid frame plus garbage tail keeps the frame",
+			body: append(frame(1, "good\n"), 0xde, 0xad, 0xbe),
+			want: []string{"good", "\xde\xad\xbe"},
+		},
+		{
+			name: "valid frame plus partial header tail keeps the frame",
+			body: append(frame(1, "good\n"), 1, 0, 0, 0, 0, 2),
+			want: []string{"good", "\x01\x00\x00\x00\x00\x02"},
+		},
+		{
+			name: "zero-size frames only fall back to raw",
+			body: make([]byte, 8),
+			want: []string{"\x00\x00\x00\x00\x00\x00\x00\x00"},
+		},
+		{
+			name: "zero-size frame before a payload frame is accepted",
+			body: append(frame(1, ""), frame(1, "a\n")...),
+			want: []string{"a"},
+		},
+		{
 			name: "invalid stream type falls back to raw",
 			body: []byte{9, 0, 0, 0, 0, 0, 0, 2, 'h', 'i'},
 			want: []string{"\t\x00\x00\x00\x00\x00\x00\x02hi"},
