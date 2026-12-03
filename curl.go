@@ -46,30 +46,35 @@ func parseCurl(input string) (*Request, error) {
 				return nil, fmt.Errorf("%s requires a value", a)
 			}
 			i++
-			if err := parseCookies(args[i], req.Cookies); err != nil {
-				return nil, err
-			}
+			parseCookies(args[i], req.Cookies)
 		case strings.HasPrefix(a, "--cookie=") || strings.HasPrefix(a, "--cookie-jar="):
-			if err := parseCookies(strings.SplitN(a, "=", 2)[1], req.Cookies); err != nil {
-				return nil, err
-			}
+			parseCookies(strings.SplitN(a, "=", 2)[1], req.Cookies)
+		case strings.HasPrefix(a, "-b") && len(a) > 2 && !strings.HasPrefix(a, "--"):
+			parseCookies(a[2:], req.Cookies)
 		case a == "-H" || a == "--header":
 			if i+1 >= len(args) {
 				return nil, fmt.Errorf("%s requires a value", a)
 			}
 			i++
-			name, val, ok := strings.Cut(args[i], ":")
-			if !ok {
-				continue
+			parseHeader(args[i], req)
+		case strings.HasPrefix(a, "--header="):
+			parseHeader(strings.SplitN(a, "=", 2)[1], req)
+		case strings.HasPrefix(a, "-H") && len(a) > 2 && !strings.HasPrefix(a, "--"):
+			parseHeader(a[2:], req)
+		case a == "--url":
+			if i+1 >= len(args) {
+				return nil, fmt.Errorf("%s requires a value", a)
 			}
-			if strings.EqualFold(strings.TrimSpace(name), "X-CSRF-Token") {
-				req.CSRF = strings.TrimSpace(val)
+			i++
+			if rawURL == "" {
+				rawURL = args[i]
 			}
-		case strings.HasPrefix(a, "-") || strings.HasPrefix(a, "--"):
-			// unknown flag with separate value
-			if i+1 < len(args) && !strings.HasPrefix(args[i+1], "-") && looksLikeFlagWithValue(a) {
-				i++
+		case strings.HasPrefix(a, "--url="):
+			if rawURL == "" {
+				rawURL = strings.SplitN(a, "=", 2)[1]
 			}
+		case strings.HasPrefix(a, "-") && len(a) > 1:
+			i = skipFlagValue(args, i)
 		default:
 			if rawURL == "" {
 				rawURL = a
@@ -113,7 +118,17 @@ func parseCurl(input string) (*Request, error) {
 	return req, nil
 }
 
-func parseCookies(s string, dst map[string]string) error {
+func parseHeader(s string, req *Request) {
+	name, val, ok := strings.Cut(s, ":")
+	if !ok {
+		return
+	}
+	if strings.EqualFold(strings.TrimSpace(name), "X-CSRF-Token") {
+		req.CSRF = strings.TrimSpace(val)
+	}
+}
+
+func parseCookies(s string, dst map[string]string) {
 	for _, part := range strings.Split(s, ";") {
 		part = strings.TrimSpace(part)
 		if part == "" {
@@ -125,14 +140,56 @@ func parseCookies(s string, dst map[string]string) error {
 		}
 		dst[strings.TrimSpace(k)] = strings.TrimSpace(v)
 	}
-	return nil
+}
+
+// skipFlagValue returns the index of the last argument belonging to the flag at
+// args[i]. Long flags carrying an inline =value and short flags with an attached
+// value are self-contained; otherwise a known value flag consumes the next
+// non-flag argument.
+func skipFlagValue(args []string, i int) int {
+	a := args[i]
+	if strings.HasPrefix(a, "--") {
+		if strings.Contains(a, "=") {
+			return i
+		}
+		if looksLikeFlagWithValue(a) && i+1 < len(args) && !strings.HasPrefix(args[i+1], "-") {
+			return i + 1
+		}
+		return i
+	}
+	if len(a) > 2 {
+		return i // value attached, e.g. -m5
+	}
+	if shortFlagTakesValue(a[1]) && i+1 < len(args) && !strings.HasPrefix(args[i+1], "-") {
+		return i + 1
+	}
+	return i
 }
 
 func looksLikeFlagWithValue(flag string) bool {
+	if strings.Contains(flag, "=") {
+		return false
+	}
 	switch flag {
 	case "-d", "--data", "--data-raw", "--data-binary", "--data-urlencode",
 		"-u", "--user", "-A", "--user-agent", "-e", "--referer",
-		"-X", "--request", "-o", "--output", "-T", "--upload-file":
+		"-X", "--request", "-o", "--output", "-T", "--upload-file",
+		"-m", "--max-time", "--connect-timeout", "--retry", "--retry-delay",
+		"--retry-max-time", "--resolve", "--cacert", "--capath", "--cert",
+		"--cert-type", "--key", "--key-type", "--proxy", "-x", "--interface",
+		"--limit-rate", "--form", "-F", "--form-string", "--max-redirs",
+		"--connect-to", "--local-port", "--trace", "--trace-ascii",
+		"--unix-socket", "--request-target", "-w", "--write-out",
+		"-D", "--dump-header", "-c", "--cookie-jar", "-E":
+		return true
+	}
+	return false
+}
+
+func shortFlagTakesValue(c byte) bool {
+	switch c {
+	case 'd', 'u', 'A', 'e', 'X', 'o', 'T', 'm', 'x', 'F', 'w', 'D', 'c', 'E',
+		'r', 'b', 'H', 'K', 'C', 'P', 'Q', 't', 'U', 'y', 'Y', 'z':
 		return true
 	}
 	return false
@@ -203,6 +260,9 @@ func prepareLogsRequest(req *Request) error {
 	if !containerLogsPathRE.MatchString(path) {
 		return fmt.Errorf("URL is not a Portainer container logs endpoint")
 	}
+	// A pasted follow=1 would stream until the client timeout. portlog polls
+	// with since= itself, so drop it for logs and exec-derived curls.
+	req.Params.Del("follow")
 	req.Path = path
 	return nil
 }
