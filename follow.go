@@ -26,9 +26,7 @@ func followLogs(ctx context.Context, c *http.Client, req *Request, params url.Va
 
 	var filter followFilter
 	for _, l := range lines {
-		if msg, ok := filter.prime(l); ok {
-			fmt.Fprintln(os.Stdout, msg)
-		}
+		fmt.Fprintln(os.Stdout, filter.prime(l))
 	}
 
 	ctx, cancel := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
@@ -76,10 +74,10 @@ type followFilter struct {
 
 // prime handles the initial batch: every line is printed and the newest
 // timestamp with its message multiset is remembered for later polls.
-func (f *followFilter) prime(line string) (string, bool) {
+func (f *followFilter) prime(line string) string {
 	ts, msg, ok := splitTimestamped(line)
 	if !ok {
-		return line, true
+		return line
 	}
 	switch {
 	case ts.After(f.lastTS):
@@ -91,7 +89,7 @@ func (f *followFilter) prime(line string) (string, bool) {
 		}
 		f.seen[msg]++
 	}
-	return msg, true
+	return msg
 }
 
 // poll handles a later batch. It prints every line newer than the previously
@@ -131,11 +129,15 @@ func (f *followFilter) poll(lines []string) []string {
 				out = append(out, msg)
 				continue
 			}
+			if f.seen == nil {
+				f.seen = make(map[string]int)
+			}
 			if budget[msg] < f.seen[msg] {
 				budget[msg]++
 				continue
 			}
 			f.seen[msg]++
+			budget[msg]++
 			out = append(out, msg)
 		case advanced && ts.After(oldTS):
 			// Newer than the old boundary but behind the batch's newest.
