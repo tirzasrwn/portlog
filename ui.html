@@ -29,33 +29,34 @@
     --mono: "SF Mono", "JetBrains Mono", ui-monospace, monospace;
   }
   * { box-sizing: border-box; }
+  html { font-size: 17px; }
   body {
     margin: 0; background: var(--canvas); color: var(--ink);
-    font-family: var(--sans); font-size: 14px; line-height: 1.5;
+    font-family: var(--sans); font-size: 1rem; line-height: 1.5;
     -webkit-font-smoothing: antialiased;
   }
-  .shell { max-width: 74rem; margin: 0 auto; padding: 2.25rem 1.5rem 4rem; }
+  .shell { width: 100%; max-width: none; margin: 0; padding: 1.25rem 1rem 3rem; }
   .head { display: flex; align-items: baseline; gap: .8rem; flex-wrap: wrap; margin: 0 0 1.1rem; }
   .kicker {
-    font-family: var(--mono); font-size: .66rem; letter-spacing: .12em;
+    font-family: var(--mono); font-size: .72rem; letter-spacing: .12em;
     text-transform: uppercase; color: var(--muted); margin: 0;
   }
   h1 {
-    font-family: var(--serif); font-weight: 400; font-size: 1.25rem;
+    font-family: var(--serif); font-weight: 400; font-size: 1.4rem;
     letter-spacing: -.02em; line-height: 1.1; margin: 0;
   }
-  .storepath { font-family: var(--mono); font-size: .68rem; color: var(--muted);
+  .storepath { font-family: var(--mono); font-size: .76rem; color: var(--muted);
     margin: -.55rem 0 1rem; word-break: break-all; }
   .cred {
     display: flex; align-items: center; gap: .5rem; flex-wrap: wrap;
-    font-size: .74rem; color: var(--subtext1); margin: 0 0 1rem;
+    font-size: .82rem; color: var(--subtext1); margin: 0 0 1rem;
   }
   .cred .ico { color: var(--yellow-fg); display: inline-flex; }
   .cred code { font-family: var(--mono); font-size: .95em; background: var(--bone);
     border: 1px solid var(--line); border-radius: 4px; padding: .05em .3em; }
   .cred form { margin: 0; }
   .linkbtn {
-    font: inherit; font-size: .72rem; color: var(--ink); background: var(--surface);
+    font: inherit; font-size: .8rem; color: var(--ink); background: var(--surface);
     border: 1px solid var(--line); border-radius: 4px; padding: .15rem .45rem;
     cursor: pointer; transition: background .15s ease;
   }
@@ -63,18 +64,18 @@
   table { width: 100%; border-collapse: collapse; table-layout: fixed; }
   thead th {
     position: sticky; top: 0; z-index: 1; background: var(--mantle);
-    text-align: left; font-family: var(--mono); font-size: .62rem;
+    text-align: left; font-family: var(--mono); font-size: .7rem;
     letter-spacing: .1em; text-transform: uppercase; color: var(--muted);
     font-weight: 600; padding: .4rem .45rem; border-bottom: 1px solid var(--line);
   }
-  th.c-name, td.c-name { width: 12rem; }
-  th.c-target, td.c-target { width: 9rem; }
-  th.c-upd, td.c-upd { width: 6rem; }
-  th.c-act, td.c-act { width: 4.6rem; }
+  th.c-name, td.c-name { width: 13rem; }
+  th.c-target, td.c-target { width: 10rem; }
+  th.c-upd, td.c-upd { width: 6.5rem; }
+  th.c-act, td.c-act { width: 5.5rem; }
   tbody tr:hover td { background: var(--mantle); }
-  td { padding: .2rem .2rem; border-bottom: 1px solid var(--line); vertical-align: middle; overflow: hidden; }
+  td { padding: .3rem .2rem; border-bottom: 1px solid var(--line); vertical-align: middle; overflow: hidden; }
   .cell-name, .cell-curl {
-    display: block; width: 100%; font-family: var(--mono); font-size: .76rem;
+    display: block; width: 100%; font-family: var(--mono); font-size: .84rem;
     color: var(--ink); background: transparent; border: 1px solid transparent;
     border-radius: 4px; padding: .28rem .35rem; outline: none;
     transition: border-color .12s ease, background .12s ease;
@@ -83,28 +84,28 @@
   .cell-name:hover, .cell-curl:hover { border-color: var(--line); }
   .cell-name:focus, .cell-curl:focus { border-color: var(--mauve); background: var(--base); }
   .cell-curl {
-    height: 2.1rem; resize: none; overflow-x: auto; overflow-y: hidden;
+    height: 2.4rem; resize: none; overflow-x: auto; overflow-y: hidden;
     white-space: pre; line-height: 1.35; color: var(--subtext1);
     scrollbar-width: none;
   }
   .cell-curl::-webkit-scrollbar { display: none; }
-  .cell-cid { display: block; width: 100%; font-family: var(--mono); font-size: .66rem;
+  .cell-cid { display: block; width: 100%; font-family: var(--mono); font-size: .78rem;
     color: var(--muted); background: transparent; border: 1px solid transparent;
     border-radius: 4px; padding: .28rem .35rem; outline: none;
     transition: border-color .12s ease, background .12s ease; }
   .cell-cid:hover { border-color: var(--line); }
   .cell-cid:focus { border-color: var(--mauve); background: var(--base); color: var(--ink); }
-  .target { display: block; font-family: var(--mono); font-size: .68rem; color: var(--muted);
+  .target { display: block; font-family: var(--mono); font-size: .78rem; color: var(--muted);
     padding: 0 .45rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .badge {
-    display: inline-block; border-radius: 9999px; font-size: .6rem;
+    display: inline-block; border-radius: 9999px; font-size: .66rem;
     letter-spacing: .05em; text-transform: uppercase; padding: .12em .5em;
     background: var(--red-bg); color: var(--red-fg); font-weight: 600;
   }
   td.c-act { padding: .2rem .3rem; }
   .acts { display: flex; gap: .25rem; justify-content: flex-end; }
   .iconbtn {
-    width: 1.7rem; height: 1.7rem; display: inline-flex; align-items: center;
+    width: 1.9rem; height: 1.9rem; display: inline-flex; align-items: center;
     justify-content: center; background: transparent; border: 1px solid var(--line);
     border-radius: 4px; color: var(--subtext1); cursor: pointer;
     transition: background .15s ease, transform .1s ease, color .15s ease;
@@ -115,10 +116,10 @@
   .iconbtn.save:hover { filter: brightness(.94); }
   .iconbtn.del { color: var(--red-fg); border-color: rgba(210, 15, 57, .25); }
   .iconbtn.del:hover { background: var(--red-bg); }
-  .empty { color: var(--muted); font-size: .82rem; padding: 1.4rem .45rem; }
+  .empty { color: var(--muted); font-size: .9rem; padding: 1.4rem .45rem; }
   tfoot td { border-bottom: 0; border-top: 1px solid var(--line); padding: .45rem .2rem; }
   .addform { display: flex; }
-  .foot-note { font-family: var(--mono); font-size: .64rem; color: var(--muted);
+  .foot-note { font-family: var(--mono); font-size: .72rem; color: var(--muted);
     margin: 1rem 0 0; line-height: 1.8; }
   .foot-note kbd { font-family: var(--mono); font-size: .95em; border: 1px solid var(--line);
     border-radius: 3px; background: var(--crust); padding: .05em .3em; }
