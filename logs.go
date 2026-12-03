@@ -68,9 +68,13 @@ func doFetch(ctx context.Context, c *http.Client, req *Request, params url.Value
 }
 
 // parseLogBody accepts either a JSON array of strings (Portainer sometimes)
-// or Docker's raw multiplexed stream (the default). In the multiplexed stream
-// each frame is header(8) + payload, with header = streamType(1) + padding(3)
-// + size(4, big-endian). Stream types: 0=stdin, 1=stdout, 2=stderr.
+// or Docker's multiplexed stream. In the multiplexed stream each frame is
+// header(8) + payload, with header = streamType(1) + padding(3) + size(4,
+// big-endian). Stream types: 0=stdin, 1=stdout, 2=stderr.
+//
+// A container with a TTY gets the raw stream with no framing at all, so the
+// multiplexed framing is only trusted when the whole body validates; anything
+// else is treated as raw text.
 func parseLogBody(body []byte) ([]string, error) {
 	if len(body) == 0 {
 		return nil, nil
@@ -82,26 +86,45 @@ func parseLogBody(body []byte) ([]string, error) {
 		}
 		return lines, nil
 	}
-	return parseDockerStream(body), nil
+	if payloads, ok := dockerPayloads(body); ok {
+		return splitLines(payloads), nil
+	}
+	return splitLines(body), nil
 }
 
-func parseDockerStream(body []byte) []string {
-	var lines []string
-	for i := 0; i+8 <= len(body); {
+// dockerPayloads validates the whole body as a sequence of multiplexed frames
+// and returns their payloads concatenated in stream order. It reports false if
+// any frame header is malformed, so callers can fall back to raw text.
+func dockerPayloads(body []byte) ([]byte, bool) {
+	var payloads []byte
+	for i := 0; i < len(body); {
+		if len(body)-i < 8 {
+			return nil, false
+		}
+		stream := body[i]
+		if stream > 2 || body[i+1] != 0 || body[i+2] != 0 || body[i+3] != 0 {
+			return nil, false
+		}
 		size := binary.BigEndian.Uint32(body[i+4 : i+8])
 		i += 8
-		if uint32(i) > uint32(len(body)) || size > uint32(len(body)-i) {
-			size = uint32(len(body) - i)
+		if uint64(size) > uint64(len(body)-i) {
+			return nil, false
 		}
-		payload := body[i : i+int(size)]
+		payloads = append(payloads, body[i:i+int(size)]...)
 		i += int(size)
+	}
+	return payloads, true
+}
 
-		for _, l := range strings.Split(string(payload), "\n") {
-			if l == "" {
-				continue
-			}
-			lines = append(lines, l)
-		}
+// splitLines splits text into lines, keeping interior empty lines and dropping
+// the empty string a single trailing newline would otherwise produce.
+func splitLines(text []byte) []string {
+	if len(text) == 0 {
+		return nil
+	}
+	lines := strings.Split(string(text), "\n")
+	if lines[len(lines)-1] == "" {
+		lines = lines[:len(lines)-1]
 	}
 	return lines
 }
